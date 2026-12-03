@@ -1,0 +1,23 @@
+# secrets: never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+keystore/
+wallets.json
+
+node_modules/
+dist/
+*.log
+.DS_Store
+.vercel/
+.claude/
+
+# foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# addresses of a throwaway local chain
+deployments/31337.json
