@@ -1,0 +1,26 @@
+{
+  "name": "swap-authority",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "agents",
+    "web"
+  ],
+  "scripts": {
+    "abi": "node scripts/export-abi.mjs",
+    "local": "bash scripts/local.sh",
+    "agents": "npm start -w agents",
+    "agents:scripted": "BRAIN=scripted npm start -w agents",
+    "web": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "typecheck": "tsc -p shared && tsc -p agents && tsc -p web",
+    "test": "cd contracts && forge test"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}
