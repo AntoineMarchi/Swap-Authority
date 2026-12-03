@@ -7,7 +7,7 @@ import { legislate } from "./legislator.ts";
 import { log } from "./log.ts";
 import { observe } from "./world.ts";
 
-log("republic", `${chain.name}, brain: ${brain === "claude" ? model : "scripted"}`);
+log("republic", `${chain.name}, brain: ${brain === "scripted" ? brain : `${model} (${brain})`}`);
 for (const c of citizens) await c.settleIn();
 
 /** Each agent lives at its own pace. A failed turn is logged and the agent tries again later. */

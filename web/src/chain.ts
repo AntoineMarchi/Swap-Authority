@@ -8,20 +8,20 @@ import {
   type WalletClient,
 } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { foundry, sepolia } from "viem/chains";
+import { foundry, unichainSepolia } from "viem/chains";
 import type { Deployment } from "@swap-authority/shared";
 
 const files = import.meta.glob<Deployment>("../../deployments/*.json", { eager: true, import: "default" });
 const deployments = new Map(Object.values(files).map((x) => [x.chainId, x]));
 
-// In development, the local chain comes first. A build only knows the public one.
-const order = import.meta.env.DEV ? [foundry, sepolia] : [sepolia, foundry];
-export const chain = order.find((c) => deployments.has(c.id)) ?? foundry;
+// `npm run dev` shows the local chain and a build shows the public one, unless VITE_CHAIN_ID says otherwise.
+const chainId = Number(import.meta.env.VITE_CHAIN_ID || (import.meta.env.DEV ? foundry.id : unichainSepolia.id));
+export const chain = [foundry, unichainSepolia].find((c) => c.id === chainId) ?? foundry;
 export const d = deployments.get(chain.id);
 export const isLocal = chain.id === foundry.id;
 
 const transport = http(isLocal ? undefined : import.meta.env.VITE_RPC_URL, { batch: true });
-export const client = createPublicClient({ chain, transport, pollingInterval: isLocal ? 500 : 4_000 }) as PublicClient;
+export const client = createPublicClient({ chain, transport, pollingInterval: isLocal ? 500 : 1_000 }) as PublicClient;
 
 export type Wallet = WalletClient & { account: Account };
 

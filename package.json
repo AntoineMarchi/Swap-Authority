@@ -10,6 +10,11 @@
   "scripts": {
     "setup": "bash scripts/setup.sh",
     "abi": "node scripts/export-abi.mjs",
+    "demo": "bash scripts/demo.sh scripted",
+    "demo:claude": "bash scripts/demo.sh claude-code",
+    "wallet": "bash scripts/wallet.sh",
+    "deploy:testnet": "bash scripts/deploy-testnet.sh",
+    "testnet": "CHAIN_ID=1301 BRAIN=${BRAIN:-claude-code} npm start -w agents",
     "local": "bash scripts/local.sh",
     "agents": "npm start -w agents",
     "agents:scripted": "BRAIN=scripted npm start -w agents",

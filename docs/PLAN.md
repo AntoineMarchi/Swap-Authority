@@ -22,12 +22,12 @@ The absurd bureaucracy is the user interface of that experiment.
 | How is cheating proven? | False declarations: by comparing two onchain values. Abuse of law: by the AI judge | Keep the AI for what code cannot decide |
 | How do refusals show up, if a refused swap reverts? | The `Counter` router catches the revert and emits `FilingRejected` | The refusals are the story |
 | Where does the criminal record live? | In `CivilRegistry`, read live by our ENS resolver | The ENS record cannot drift from the truth |
-| Which chain? | Sepolia | v4 and ENS are both there, so there is no bridge and no mirror |
+| Which chain? | Unichain Sepolia | Uniswap's own chain, v4 is deployed there, and one-second blocks keep the live feed alive. We first planned Sepolia for ENS. The resolver now needs a cross-chain read (CCIP-Read), or ENS is cut |
 
 ## Schedule
 
 - **Thu 3**: contracts, tests, local deployment, agent loop, first UI.
-- **Fri 4**: Sepolia deployment, ENS name and resolver, Hedera topic, swap through Universal Router. Project feedback session at 19:00.
+- **Fri 4**: Unichain Sepolia deployment, ENS name and resolver, Hedera topic, swap through Universal Router. Project feedback session at 19:00.
 - **Sat 5**: long run with LLM agents, loophole metrics, polish. Feature freeze at 22:00.
 - **Sun 6**: video, README, FEEDBACK.md, developer feedback form. Submit by 16:00, two hours early.
 

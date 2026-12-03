@@ -24,7 +24,7 @@ export function useRepublic() {
     let stopped = false;
     const loop = async () => {
       if (!document.hidden) await refresh();
-      if (!stopped) timer = setTimeout(loop, isLocal ? 1_500 : 12_000);
+      if (!stopped) timer = setTimeout(loop, isLocal ? 1_500 : 4_000);
     };
     void loop();
     return () => {

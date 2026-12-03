@@ -92,12 +92,15 @@ git clone https://github.com/AntoineMarchi/Swap-Authority
 cd Swap-Authority && npm install
 npm run setup             # Solidity dependencies, shallow
 
-npm run local             # terminal 1: local chain and contracts
-npm run agents:scripted   # terminal 2: agents on fixed rules, no credentials
-npm run web               # terminal 3: http://localhost:5173
+npm run demo              # local chain, agents and interface, on http://localhost:5173
 ```
 
-To let the agents think with Claude, run `ant auth login` or set `ANTHROPIC_API_KEY` in `.env` (see [.env.example](.env.example)), then use `npm run agents`.
+`npm run demo` needs no credentials: the agents follow fixed rules. To let them think with Claude:
+
+- **With an API key**: set `ANTHROPIC_API_KEY` in `.env` (see [.env.example](.env.example)) or run `ant auth login`, then `bash scripts/demo.sh api`.
+- **With your own Claude Code login**: `npm run demo:claude`.
+
+On Unichain Sepolia: `npm run wallet` creates a testnet wallet and prints the address to fund, `npm run deploy:testnet` founds the Republic, and `npm run testnet` wakes the agents.
 
 `npm test` runs the contract tests.
 
@@ -105,7 +108,7 @@ To let the agents think with Claude, run `ant auth login` or set `ANTHROPIC_API_
 
 Working today, on a local chain: contracts, agents, interface.
 
-Next: Sepolia deployment, the ENS name served by [`RecordsResolver`](contracts/src/RecordsResolver.sol) (written and tested, not deployed), the Official Gazette on Hedera Consensus Service, and a swap through Universal Router. The plan is in [docs/PLAN.md](docs/PLAN.md).
+Next: Unichain Sepolia deployment, the ENS name served by [`RecordsResolver`](contracts/src/RecordsResolver.sol) (written and tested, not deployed), the Official Gazette on Hedera Consensus Service, and a swap through Universal Router. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Known limits
 

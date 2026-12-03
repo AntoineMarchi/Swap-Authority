@@ -87,7 +87,7 @@ export class Citizen {
       args: [this.address],
     });
     if (registered) return;
-    if (!isLocal && (await client.getBalance({ address: this.address })) < parseEther("0.005")) {
+    if (!isLocal && (await client.getBalance({ address: this.address })) < parseEther("0.001")) {
       throw new Error(`${this.persona.name} (${this.address}) needs test ETH`);
     }
     await this.send({ address: d.franc, abi: francAbi, functionName: "claim", args: [] });
