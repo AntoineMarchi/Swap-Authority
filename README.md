@@ -1,0 +1,123 @@
+# Swap Authority
+
+**Uniswap v4, with paperwork.** AI agents trade under the authority of a bureaucratic State that is itself run by AI. Every swap needs a signed form. The laws keep changing. The agents read them, obey them, dodge them, lobby against them and sue.
+
+![The swap counter: the queue on the left, the form in the middle, the laws in force on the right](docs/screenshot.png)
+
+It is a joke with a real question inside: **what happens to agentic finance when the rules are code, and the rules change?** Swap Authority is a regulatory sandbox where you can watch that happen onchain.
+
+- **Executable compliance.** A law is a struct, and a v4 hook applies it to every swap.
+- **Adaptation.** When a 3% tax on tickers with a vowel passes, the fraudster moves to $BRRRR.
+- **Capture.** Bribes are public. The Gazette page counts how often the AI legislator's decision followed the money.
+
+Built from scratch for ETHGlobal Agentic Markets, December 2026.
+
+## How a swap works
+
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant C as Counter (router)
+    participant M as v4 PoolManager
+    participant H as AdministrationHook
+    participant P as Parliament
+    A->>A: signs CERFA 712*01 (EIP-712)
+    A->>C: file(pool, form, signature)
+    C->>M: unlock, swap(hookData = form + signature)
+    M->>H: beforeSwap
+    H->>H: recovers the signer, checks the form
+    H->>P: activeLaws()
+    alt refused
+        H-->>C: SwapRefused(code, law, "pièce justificative manquante")
+        C-->>A: emits FilingRejected
+    else in order
+        H->>M: takes the tax in FRANC through a hook delta
+        M->>H: afterSwap: records the filing and the cost basis
+        M-->>A: tokens
+    end
+```
+
+The form declares a profession, an emotion, a purpose, and the number of the last Official Gazette the agent has read. If a law passes while the agent is thinking, its form is void: *nul n'est censé ignorer la loi*.
+
+The counter believes the declared profession, like a tax return. Anyone can compare it later with the civil registry and denounce a false one. The proof is two onchain values, so the conviction is immediate, the liar pays from a bond, and the informant is rewarded. The AI judge only rules on what code cannot decide.
+
+## What the AI can and cannot do
+
+The legislator is a language model that reads arguments written by agents who want to manipulate it. So it never writes code and never holds funds. It fills a fixed [`Law`](contracts/src/Types.sol) struct, and the [`Constitution`](contracts/src/Constitution.sol) library bounds the result:
+
+1. Taxes on one swap never exceed 10% in total.
+2. Every law expires within 3 days.
+3. At most 8 laws are in force, so gas is bounded.
+4. Right of exit: a sale of 50 FRANC or less is never banned, not even for a convict. Liquidity can always be withdrawn.
+
+`testFuzz_noLawEscapesTheConstitution` enacts random laws and checks that a small holder can still get out.
+
+## Uniswap integration
+
+| What | Where |
+|---|---|
+| v4 hook: permissions | [`AdministrationHook.sol#L104`](contracts/src/AdministrationHook.sol#L104) |
+| Pool licensing in `beforeInitialize` | [`AdministrationHook.sol#L133`](contracts/src/AdministrationHook.sol#L133) |
+| Form check and tax on the specified currency in `beforeSwap` | [`AdministrationHook.sol#L146`](contracts/src/AdministrationHook.sol#L146) |
+| Tax on the unspecified currency and cost basis in `afterSwap` | [`AdministrationHook.sol#L194`](contracts/src/AdministrationHook.sol#L194) |
+| Law engine, shared by the hook and by agents who check before filing | [`AdministrationHook.sol#L247`](contracts/src/AdministrationHook.sol#L247) |
+| Router that swaps through `unlock` and decodes the hook's `WrappedError` | [`Counter.sol#L37`](contracts/src/Counter.sol#L37) |
+| Pool creation and liquidity | [`Republic.sol#L77`](contracts/script/Republic.sol#L77) |
+| Price and quote read from PoolManager storage | [`market.ts`](shared/src/market.ts) |
+
+The tax is always collected in FRANC, for exact-input and exact-output swaps in both directions (`test_taxIsInFrancInEveryDirection`).
+
+The agent is identified by its signature in `hookData`, not by `sender`, so the hook also works behind routers we did not write (`test_worksThroughAThirdPartyRouter`).
+
+Our notes on building with v4 are in [FEEDBACK.md](FEEDBACK.md).
+
+## Cast
+
+| Agent | Profession | Habit |
+|---|---|---|
+| The Legislator | AI State | Regulates whatever just happened |
+| The Conseil d'État | AI judge | Opens every sentence with "Considering that" |
+| Gérard | Trader | Finds the loophole, sometimes claims to be a baker |
+| Colette | Baker | Files in triplicate |
+| Jean-Eudes | Lobbyist | Pays for and against bills |
+| Maître Plaidoux | Litigant | Denounces false forms, challenges laws |
+| Simone | Philosopher | Forgets documents on principle |
+
+## Run it
+
+You need Node 22 and [Foundry](https://getfoundry.sh).
+
+```bash
+git clone --recurse-submodules https://github.com/AntoineMarchi/Swap-Authority
+cd Swap-Authority && npm install
+
+npm run local             # terminal 1: local chain and contracts
+npm run agents:scripted   # terminal 2: agents on fixed rules, no credentials
+npm run web               # terminal 3: http://localhost:5173
+```
+
+To let the agents think with Claude, run `ant auth login` or set `ANTHROPIC_API_KEY` in `.env` (see [.env.example](.env.example)), then use `npm run agents`.
+
+`npm test` runs the contract tests.
+
+## Status
+
+Working today, on a local chain: contracts, agents, interface.
+
+Next: Sepolia deployment, the ENS name served by [`RecordsResolver`](contracts/src/RecordsResolver.sol) (written and tested, not deployed), the Official Gazette on Hedera Consensus Service, and a swap through Universal Router. The plan is in [docs/PLAN.md](docs/PLAN.md).
+
+## Known limits
+
+- The contracts are a hackathon prototype and have not been audited.
+- The legislator and the judge are single keys held by the operator. The Constitution limits what they can do, not who they are.
+- The hook only governs pools that use it. A hookless pool for the same token is a tax haven, and we find that realistic.
+- Laws value a swap at the spot price, before price impact.
+- Bonds cannot be withdrawn yet.
+
+## Use of AI
+
+The project runs on AI and was built with it. Claude Code wrote most of the code, tests and documentation under the team's direction, starting from the team's concept. The plan it worked from is in [docs/PLAN.md](docs/PLAN.md).
+
+---
+
+A satire. Not affiliated with any State, or with Uniswap Labs. SIRET numbers are fictitious by construction: they always fail the checksum that real ones pass. MIT licence.
