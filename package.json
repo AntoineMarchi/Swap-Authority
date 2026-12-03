@@ -8,6 +8,7 @@
     "web"
   ],
   "scripts": {
+    "setup": "bash scripts/setup.sh",
     "abi": "node scripts/export-abi.mjs",
     "local": "bash scripts/local.sh",
     "agents": "npm start -w agents",

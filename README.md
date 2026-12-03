@@ -88,8 +88,9 @@ Our notes on building with v4 are in [FEEDBACK.md](FEEDBACK.md).
 You need Node 22 and [Foundry](https://getfoundry.sh).
 
 ```bash
-git clone --recurse-submodules https://github.com/AntoineMarchi/Swap-Authority
+git clone https://github.com/AntoineMarchi/Swap-Authority
 cd Swap-Authority && npm install
+npm run setup             # Solidity dependencies, shallow
 
 npm run local             # terminal 1: local chain and contracts
 npm run agents:scripted   # terminal 2: agents on fixed rules, no credentials
