@@ -11,7 +11,7 @@ import {BalanceDelta} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
 import {SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import {Cerfa, Refusal, SwapRefused} from "./Types.sol";
+import {SwapForm, Refusal, SwapRefused} from "./Types.sol";
 
 /// @title Counter
 /// @notice The one-stop counter: a small v4 router that keeps a public trace of refused swaps.
@@ -22,7 +22,7 @@ contract Counter is IUnlockCallback {
 
     IPoolManager public immutable poolManager;
 
-    event FilingRejected(address indexed agent, Refusal code, uint256 lawId, string reason, Cerfa cerfa);
+    event FilingRejected(address indexed agent, Refusal code, uint256 lawId, string reason, SwapForm form);
 
     error NotYourForm();
     error OnlyPoolManager();
@@ -34,12 +34,12 @@ contract Counter is IUnlockCallback {
 
     /// @param limit Minimum received for an exact-input swap, maximum paid for an exact-output swap
     /// @return accepted False if the administration refused the form
-    function file(PoolKey calldata key, Cerfa calldata cerfa, bytes calldata signature, uint256 limit)
+    function file(PoolKey calldata key, SwapForm calldata form, bytes calldata signature, uint256 limit)
         external
         returns (bool accepted)
     {
-        if (msg.sender != cerfa.agent) revert NotYourForm();
-        try poolManager.unlock(abi.encode(key, cerfa, signature, limit)) {
+        if (msg.sender != form.agent) revert NotYourForm();
+        try poolManager.unlock(abi.encode(key, form, signature, limit)) {
             return true;
         } catch (bytes memory err) {
             (bool refused, Refusal code, uint256 lawId, string memory reason) = _parse(err);
@@ -48,41 +48,41 @@ contract Counter is IUnlockCallback {
                     revert(add(err, 0x20), mload(err))
                 }
             }
-            emit FilingRejected(cerfa.agent, code, lawId, reason, cerfa);
+            emit FilingRejected(form.agent, code, lawId, reason, form);
         }
     }
 
     function unlockCallback(bytes calldata data) external returns (bytes memory) {
         if (msg.sender != address(poolManager)) revert OnlyPoolManager();
-        (PoolKey memory key, Cerfa memory cerfa, bytes memory signature, uint256 limit) =
-            abi.decode(data, (PoolKey, Cerfa, bytes, uint256));
+        (PoolKey memory key, SwapForm memory form, bytes memory signature, uint256 limit) =
+            abi.decode(data, (PoolKey, SwapForm, bytes, uint256));
 
         BalanceDelta delta = poolManager.swap(
             key,
             SwapParams({
-                zeroForOne: cerfa.zeroForOne,
-                amountSpecified: cerfa.amountSpecified,
-                sqrtPriceLimitX96: cerfa.zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1
+                zeroForOne: form.zeroForOne,
+                amountSpecified: form.amountSpecified,
+                sqrtPriceLimitX96: form.zeroForOne ? TickMath.MIN_SQRT_PRICE + 1 : TickMath.MAX_SQRT_PRICE - 1
             }),
-            abi.encode(cerfa, signature)
+            abi.encode(form, signature)
         );
 
-        (Currency input, Currency output, int128 inDelta, int128 outDelta) = cerfa.zeroForOne
+        (Currency input, Currency output, int128 inDelta, int128 outDelta) = form.zeroForOne
             ? (key.currency0, key.currency1, delta.amount0(), delta.amount1())
             : (key.currency1, key.currency0, delta.amount1(), delta.amount0());
         uint256 paid = uint128(-inDelta);
         uint256 received = uint128(outDelta);
 
-        if (cerfa.amountSpecified < 0) {
+        if (form.amountSpecified < 0) {
             if (received < limit) revert Slippage(received, limit);
         } else if (paid > limit) {
             revert Slippage(paid, limit);
         }
 
         poolManager.sync(input);
-        IERC20(Currency.unwrap(input)).safeTransferFrom(cerfa.agent, address(poolManager), paid);
+        IERC20(Currency.unwrap(input)).safeTransferFrom(form.agent, address(poolManager), paid);
         poolManager.settle();
-        poolManager.take(output, cerfa.agent, received);
+        poolManager.take(output, form.agent, received);
         return "";
     }
 

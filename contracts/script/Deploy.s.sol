@@ -29,20 +29,20 @@ contract Deploy is Script, Republic {
         _found(CREATE2_FACTORY, deployer, legislator, judge, window);
 
         string memory tokens = "tokens";
-        (Commodity baguette,) = _openMarket("Baguette Tradition", "BAGUETTE", deployer, Q96, 20_000e18);
-        (Commodity camembert,) = _openMarket("Camembert AOP", "CAMEMBERT", deployer, 2 * Q96, 20_000e18);
+        (Commodity bread,) = _openMarket("Daily Bread", "BREAD", deployer, Q96, 20_000e18);
+        (Commodity cheese,) = _openMarket("Mature Cheese", "CHEESE", deployer, 2 * Q96, 20_000e18);
         (Commodity brrrr,) = _openMarket("Money Printer", "BRRRR", deployer, Q96 / 2, 20_000e18);
         vm.stopBroadcast();
 
-        vm.serializeAddress(tokens, "BAGUETTE", address(baguette));
-        vm.serializeAddress(tokens, "CAMEMBERT", address(camembert));
+        vm.serializeAddress(tokens, "BREAD", address(bread));
+        vm.serializeAddress(tokens, "CHEESE", address(cheese));
         string memory tokensJson = vm.serializeAddress(tokens, "BRRRR", address(brrrr));
 
         string memory root = "root";
         vm.serializeUint(root, "chainId", block.chainid);
         vm.serializeUint(root, "fromBlock", fromBlock);
         vm.serializeAddress(root, "poolManager", address(manager));
-        vm.serializeAddress(root, "franc", address(franc));
+        vm.serializeAddress(root, "crown", address(crown));
         vm.serializeAddress(root, "treasury", address(treasury));
         vm.serializeAddress(root, "registry", address(registry));
         vm.serializeAddress(root, "parliament", address(parliament));

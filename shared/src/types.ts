@@ -11,7 +11,7 @@ export const BILL_STATUS = ["None", "Proposed", "Enacted", "Withdrawn", "Repeale
 export const CASE_KINDS = ["AbuseOfLaw", "Appeal", "LawChallenge"] as const;
 export const CASE_STATUS = ["Pending", "Upheld", "Dismissed"] as const;
 
-/** Refusal codes, in English. The contract returns the French original. */
+/** Refusal codes. The contract adds a sentence of detail. */
 export const REFUSALS = [
   "Accepted",
   "Agent unknown to the civil registry",
@@ -25,14 +25,14 @@ export const REFUSALS = [
   "Emotional declaration missing",
 ] as const;
 
-export const TOKENS = ["BAGUETTE", "CAMEMBERT", "BRRRR"] as const;
+export const TOKENS = ["BREAD", "CHEESE", "BRRRR"] as const;
 export type Ticker = (typeof TOKENS)[number];
 
 export interface Deployment {
   chainId: number;
   fromBlock: number;
   poolManager: Address;
-  franc: Address;
+  crown: Address;
   treasury: Address;
   registry: Address;
   parliament: Address;
@@ -49,7 +49,7 @@ export type Agent = ContractFunctionReturnType<typeof registryAbi, "view", "getA
 export type Filing = ContractFunctionReturnType<typeof hookAbi, "view", "getFiling">;
 export type Case = ContractFunctionReturnType<typeof tribunalAbi, "view", "getCase">;
 
-export interface Cerfa {
+export interface SwapForm {
   agent: Address;
   router: Address;
   poolId: Hex;
@@ -76,7 +76,7 @@ export function describeLaw(law: Law): string {
         ? " of tokens without a vowel"
         : "";
   const threshold = law.minNotional / 10n ** 18n;
-  const above = law.minNotional === 0n ? "" : ` above ${threshold} FRANC${law.cumulative ? " a day" : ""}`;
+  const above = law.minNotional === 0n ? "" : ` above ${threshold} CROWN${law.cumulative ? " a day" : ""}`;
   const loss = law.atLossOnly ? " at a loss" : "";
   const days = law.dayMask === 0 ? "" : ` on ${DAYS.filter((_, i) => law.dayMask & (1 << i)).join(", ")}`;
   const hours = law.fromHour === law.toHour ? "" : ` from ${law.fromHour}:00 to ${law.toHour}:00 UTC`;
@@ -87,8 +87,4 @@ export function describeLaw(law: Law): string {
   if (effect === "Tax") return `${law.taxBps / 100}% tax on ${subject}`;
   if (effect === "Prohibit") return `Ban on ${subject}`;
   return `Declared emotion required for ${subject}`;
-}
-
-export function formatSiret(siret: bigint): string {
-  return siret.toString().replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/, "$1 $2 $3 $4");
 }

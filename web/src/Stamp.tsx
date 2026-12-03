@@ -2,7 +2,7 @@
 export function Stamp({ ok, label, large }: { ok: boolean; label?: string; large?: boolean }) {
   return (
     <span className={`stamp ${ok ? "stamp-ok" : "stamp-no"} ${large ? "stamp-large" : ""}`}>
-      {label ?? (ok ? "Accepté" : "Refusé")}
+      {label ?? (ok ? "Approved" : "Denied")}
     </span>
   );
 }

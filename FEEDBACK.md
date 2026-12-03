@@ -21,3 +21,5 @@ Written while building [Swap Authority](README.md), a v4 hook that checks a sign
 5. **Partial fills and `beforeSwap` fees.** A fee taken in `beforeSwap` on the specified amount is too high if the swap then stops at its price limit. We revert in that case. This trap deserves a warning next to the `beforeSwapReturnDelta` documentation.
 
 6. **Prices from a frontend.** With viem alone, reading a pool's price and liquidity means calling `extsload` with a computed slot, or knowing that `StateView` exists. Our local chain has no `StateView`, so we did the first.
+
+7. **Universal Router and v4-periphery can disagree.** `ExactInputSingleParams` in the v4-periphery we installed has a `minHopPriceX36` field. The Universal Router deployed on Unichain Sepolia expects the struct without it, so we had to declare the older struct ourselves. Listing, next to each deployed address, the v4-periphery commit it was built from would settle the question.

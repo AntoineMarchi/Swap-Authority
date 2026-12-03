@@ -8,14 +8,14 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 contract Treasury {
     using SafeERC20 for IERC20;
 
-    IERC20 public immutable franc;
+    IERC20 public immutable crown;
     address private immutable _deployer;
     address public tribunal;
 
     error Unauthorized();
 
-    constructor(IERC20 franc_) {
-        franc = franc_;
+    constructor(IERC20 crown_) {
+        crown = crown_;
         _deployer = msg.sender;
     }
 
@@ -27,6 +27,6 @@ contract Treasury {
 
     function refund(address to, uint256 amount) external {
         if (msg.sender != tribunal) revert Unauthorized();
-        franc.safeTransfer(to, amount);
+        crown.safeTransfer(to, amount);
     }
 }

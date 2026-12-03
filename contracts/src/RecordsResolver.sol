@@ -6,7 +6,7 @@ import {CivilRegistry} from "./CivilRegistry.sol";
 import {Profession} from "./Types.sol";
 
 /// @title RecordsResolver
-/// @notice ENSIP-10 wildcard resolver: `gerard.<parent>.eth` reads straight from the CivilRegistry.
+/// @notice ENSIP-10 wildcard resolver: `gary.<parent>.eth` reads straight from the CivilRegistry.
 /// @dev Nothing is copied into ENS. The criminal record an integrator reads through ENS is the one
 ///      the hook enforces, in the same block.
 contract RecordsResolver {
@@ -45,12 +45,12 @@ contract RecordsResolver {
         if (!registry.isRegistered(agent)) return "";
         CivilRegistry.Agent memory a = registry.getAgent(agent);
         bytes32 k = keccak256(bytes(key));
-        if (k == keccak256("siret")) return Strings.toString(a.siret);
+        if (k == keccak256("citizen-number")) return Strings.toString(a.number);
         if (k == keccak256("strategy") || k == keccak256("description")) return a.strategy;
         if (k == keccak256("profession")) return _profession(a.profession);
-        if (k == keccak256("casier")) {
+        if (k == keccak256("criminal-record")) {
             uint256 count = registry.convictionCount(agent);
-            return count == 0 ? unicode"néant" : string.concat(Strings.toString(count), " condamnation(s)");
+            return count == 0 ? "clean" : string.concat(Strings.toString(count), " conviction(s)");
         }
         if (k == keccak256("suspended-until")) return Strings.toString(a.suspendedUntil);
         return "";

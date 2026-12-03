@@ -12,7 +12,7 @@ library Constitution {
     uint256 internal constant MAX_LAW_DURATION = 3 days;
     /// Article 3. The number of laws in force is bounded, so the cost of a swap is too.
     uint256 internal constant MAX_ACTIVE_LAWS = 8;
-    /// Article 4. Right of exit: selling up to this amount of FRANC can be taxed, never prohibited.
+    /// Article 4. Right of exit: selling up to this amount of CROWN can be taxed, never prohibited.
     uint256 internal constant PROTECTED_EXIT = 50e18;
 
     error Unconstitutional(string article);

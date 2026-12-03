@@ -41,7 +41,7 @@ contract Tribunal {
     uint128 public constant REWARD = 15e18;
     uint40 public constant SUSPENSION = 10 minutes;
 
-    IERC20 public immutable franc;
+    IERC20 public immutable crown;
     AdministrationHook public immutable hook;
     CivilRegistry public immutable registry;
     Parliament public immutable parliament;
@@ -62,14 +62,14 @@ contract Tribunal {
     error AlreadyRuled();
 
     constructor(
-        IERC20 franc_,
+        IERC20 crown_,
         AdministrationHook hook_,
         CivilRegistry registry_,
         Parliament parliament_,
         Treasury treasury_,
         address judge_
     ) {
-        franc = franc_;
+        crown = crown_;
         hook = hook_;
         registry = registry_;
         parliament = parliament_;
@@ -84,9 +84,8 @@ contract Tribunal {
         if (filing.agent == msg.sender) revert NotAdmissible();
         if (filing.declaredProfession == registry.professionOf(filing.agent)) revert DeclarationWasTrue();
         prosecuted[filingId] = true;
-        (convictionId,) = registry.convict(
-            filing.agent, unicode"Faux et usage de faux (CERFA 712*01)", FINE, SUSPENSION, msg.sender, REWARD
-        );
+        (convictionId,) =
+            registry.convict(filing.agent, "False declaration on Form 712-B", FINE, SUSPENSION, msg.sender, REWARD);
         emit Denounced(filingId, filing.agent, msg.sender, convictionId);
     }
 
@@ -106,7 +105,7 @@ contract Tribunal {
         }
         caseId = _cases.length;
         _cases.push(Case(kind, Status.Pending, msg.sender, subject, argument, ""));
-        franc.safeTransferFrom(msg.sender, address(this), STAKE);
+        crown.safeTransferFrom(msg.sender, address(this), STAKE);
         emit CaseOpened(caseId, kind, msg.sender, subject, argument);
     }
 
@@ -120,11 +119,11 @@ contract Tribunal {
         if (!upheld) {
             // A failed accusation compensates the accused. Other lost stakes go to the Treasury.
             address to = c.kind == Kind.AbuseOfLaw ? address(uint160(c.subject)) : address(treasury);
-            franc.safeTransfer(to, STAKE);
+            crown.safeTransfer(to, STAKE);
         } else {
-            franc.safeTransfer(c.plaintiff, STAKE);
+            crown.safeTransfer(c.plaintiff, STAKE);
             if (c.kind == Kind.AbuseOfLaw) {
-                registry.convict(address(uint160(c.subject)), "Abus de droit", FINE, SUSPENSION, c.plaintiff, REWARD);
+                registry.convict(address(uint160(c.subject)), "Abuse of law", FINE, SUSPENSION, c.plaintiff, REWARD);
             } else if (c.kind == Kind.Appeal) {
                 // Two appeals may be pending on the same conviction
                 if (!registry.getConviction(c.subject).overturned) {

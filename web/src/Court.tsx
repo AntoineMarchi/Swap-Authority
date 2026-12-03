@@ -1,5 +1,5 @@
 import { CASE_KINDS, CASE_STATUS, type World } from "@swap-authority/shared";
-import { francs, nameOf } from "./format.ts";
+import { crowns, nameOf } from "./format.ts";
 import { Stamp } from "./Stamp.tsx";
 
 const KIND = {
@@ -14,7 +14,7 @@ export function Court({ world }: { world: World }) {
   return (
     <div className="page page-split">
       <section>
-        <h1>Conseil d'État</h1>
+        <h1>High Court</h1>
         {!world.cases.length && <p className="empty">No case yet. Suspicious.</p>}
         {world.cases.map(({ id, case: c }) => {
           const kind = CASE_KINDS[c.kind]!;
@@ -46,7 +46,7 @@ export function Court({ world }: { world: World }) {
           <article className="issue" key={String(c.convictionId)}>
             <header>
               <strong>{nameOf(world, c.agent)}</strong>
-              {overturned.has(c.convictionId) ? <span>Overturned</span> : <span>Fine {francs(c.fine)} FRANC</span>}
+              {overturned.has(c.convictionId) ? <span>Overturned</span> : <span>Fine {crowns(c.fine)} CROWN</span>}
             </header>
             <p>{c.offence}</p>
           </article>

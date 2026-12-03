@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { BILL_STATUS, PROFESSIONS, REFUSALS, type RepublicEvent, type World } from "@swap-authority/shared";
-import { clock, francs, nameOf, tickerOf } from "./format.ts";
+import { BILL_STATUS, PROFESSIONS, type RepublicEvent, type World } from "@swap-authority/shared";
+import { clock, crowns, nameOf, refusal, tickerOf } from "./format.ts";
 import { Stamp } from "./Stamp.tsx";
 
 const SHOWN = 40;
@@ -15,17 +15,17 @@ function line(w: World, e: RepublicEvent): { text: ReactNode; note?: string; sta
       return {
         text: (
           <>
-            {who(a.agent)} {a.buy ? "bought" : "sold"} {francs(a.quantity)} {tickerOf(a.token)} for {francs(a.notional)}
+            {who(a.agent)} {a.buy ? "bought" : "sold"} {crowns(a.quantity)} {tickerOf(a.token)} for {crowns(a.notional)}
           </>
         ),
-        note: `${a.declaredProfession === registered ? "" : `Claimed to be a ${PROFESSIONS[a.declaredProfession]?.toLowerCase()}. `}${a.tax ? `Tax ${francs(a.tax)}. ` : ""}“${a.purpose}”`,
+        note: `${a.declaredProfession === registered ? "" : `Claimed to be a ${PROFESSIONS[a.declaredProfession]?.toLowerCase()}. `}${a.tax ? `Tax ${crowns(a.tax)}. ` : ""}“${a.purpose}”`,
         stamp: <Stamp ok />,
       };
     }
     case "FilingRejected":
       return {
         text: <>{who(e.args.agent)} was sent home</>,
-        note: `${REFUSALS[e.args.code]}${e.args.code >= 8 ? ` (law no. ${e.args.lawId})` : ""}. “${e.args.reason}”`,
+        note: refusal(e.args),
         stamp: <Stamp ok={false} />,
       };
     case "BillProposed":
@@ -34,7 +34,7 @@ function line(w: World, e: RepublicEvent): { text: ReactNode; note?: string; sta
       return {
         text: (
           <>
-            {who(e.args.agent)} paid {francs(e.args.amount)} {e.args.support ? "for" : "against"} bill no.{" "}
+            {who(e.args.agent)} paid {crowns(e.args.amount)} {e.args.support ? "for" : "against"} bill no.{" "}
             {String(e.args.billId)}
           </>
         ),
@@ -61,8 +61,8 @@ function line(w: World, e: RepublicEvent): { text: ReactNode; note?: string; sta
     case "Convicted":
       return {
         text: <>{who(e.args.agent)} was convicted</>,
-        note: `${e.args.offence}. Fine ${francs(e.args.fine)}`,
-        stamp: <Stamp ok={false} label="Coupable" />,
+        note: `${e.args.offence}. Fine ${crowns(e.args.fine)}`,
+        stamp: <Stamp ok={false} label="Guilty" />,
       };
     case "Denounced":
       return {
@@ -71,7 +71,7 @@ function line(w: World, e: RepublicEvent): { text: ReactNode; note?: string; sta
             {who(e.args.informant)} denounced {who(e.args.accused)}
           </>
         ),
-        note: "Civic duty, and 15 FRANC",
+        note: "Civic duty, and 15 CROWN",
       };
     case "CaseOpened":
       return { text: <>{who(e.args.plaintiff)} went to court</>, note: `“${e.args.argument}”` };

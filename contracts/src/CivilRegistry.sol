@@ -14,7 +14,7 @@ contract CivilRegistry is ICivilRegistry {
     struct Agent {
         string name;
         string strategy;
-        uint64 siret;
+        uint64 number;
         Profession profession;
         uint40 registeredAt;
         uint40 suspendedUntil;
@@ -32,7 +32,7 @@ contract CivilRegistry is ICivilRegistry {
 
     uint256 public constant BOND = 100e18;
 
-    IERC20 public immutable franc;
+    IERC20 public immutable crown;
     address public immutable treasury;
     address private immutable _deployer;
     address public tribunal;
@@ -43,7 +43,7 @@ contract CivilRegistry is ICivilRegistry {
     Conviction[] private _convictions;
     mapping(address => uint256[]) private _record;
 
-    event Registered(address indexed agent, string name, uint64 siret, Profession profession, string strategy);
+    event Registered(address indexed agent, string name, uint64 number, Profession profession, string strategy);
     event Convicted(
         uint256 indexed convictionId, address indexed agent, string offence, uint256 fine, uint40 suspendedUntil
     );
@@ -55,8 +55,8 @@ contract CivilRegistry is ICivilRegistry {
     error InvalidName();
     error InvalidProfession();
 
-    constructor(IERC20 franc_, address treasury_) {
-        franc = franc_;
+    constructor(IERC20 crown_, address treasury_) {
+        crown = crown_;
         treasury = treasury_;
         _deployer = msg.sender;
     }
@@ -80,20 +80,20 @@ contract CivilRegistry is ICivilRegistry {
         bytes32 label = keccak256(bytes(name));
         if (agentByLabel[label] != address(0)) revert NameTaken();
 
-        uint64 siret = _fictitiousSiret(msg.sender);
+        uint64 number = uint64(_everyone.length + 1);
         agentByLabel[label] = msg.sender;
         _everyone.push(msg.sender);
         _agents[msg.sender] = Agent({
             name: name,
             strategy: strategy,
-            siret: siret,
+            number: number,
             profession: profession,
             registeredAt: uint40(block.timestamp),
             suspendedUntil: 0,
             bond: uint128(BOND)
         });
-        franc.safeTransferFrom(msg.sender, address(this), BOND);
-        emit Registered(msg.sender, name, siret, profession, strategy);
+        crown.safeTransferFrom(msg.sender, address(this), BOND);
+        emit Registered(msg.sender, name, number, profession, strategy);
     }
 
     /// @notice Convict an agent: the fine is capped by what is left of the bond.
@@ -120,8 +120,8 @@ contract CivilRegistry is ICivilRegistry {
         _record[agent].push(id);
         emit Convicted(id, agent, offence, paid, a.suspendedUntil);
 
-        if (reward > 0) franc.safeTransfer(informant, reward);
-        if (paid > reward) franc.safeTransfer(treasury, paid - reward);
+        if (reward > 0) crown.safeTransfer(informant, reward);
+        if (paid > reward) crown.safeTransfer(treasury, paid - reward);
     }
 
     /// @notice Strike a conviction from the record. The Tribunal refunds the fine from the Treasury.
@@ -179,24 +179,5 @@ contract CivilRegistry is ICivilRegistry {
             bytes1 c = name[i];
             if (!((c >= "a" && c <= "z") || (c >= "0" && c <= "9") || c == "-")) revert InvalidName();
         }
-    }
-
-    /// @dev A SIRET has 14 digits and passes the Luhn check. Ours has 14 digits and always fails it,
-    ///      so it can never be the number of a real company.
-    function _fictitiousSiret(address agent) private pure returns (uint64) {
-        uint256 body = 1e12 + uint256(keccak256(abi.encode(agent))) % 9e12; // 13 digits
-        uint256 sum;
-        uint256 rest = body;
-        for (uint256 i; i < 13; ++i) {
-            uint256 digit = rest % 10;
-            rest /= 10;
-            if (i % 2 == 0) {
-                digit *= 2;
-                if (digit > 9) digit -= 9;
-            }
-            sum += digit;
-        }
-        uint256 valid = (10 - (sum % 10)) % 10;
-        return uint64(body * 10 + (valid + 1) % 10);
     }
 }

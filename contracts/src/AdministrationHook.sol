@@ -20,11 +20,11 @@ import {Constitution} from "./Constitution.sol";
 import "./Types.sol";
 
 /// @title AdministrationHook
-/// @notice A Uniswap v4 hook that behaves like a French administration.
+/// @notice A Uniswap v4 hook that behaves like a government office.
 ///
-/// `beforeSwap` reads a CERFA signed by the agent from `hookData`, checks it against the laws in force,
-/// and refuses the swap if anything is wrong. Taxes are collected in FRANC through hook deltas:
-/// in `beforeSwap` when FRANC is the specified currency, in `afterSwap` when it is not.
+/// `beforeSwap` reads a form signed by the agent from `hookData`, checks it against the laws in force,
+/// and refuses the swap if anything is wrong. Taxes are collected in CROWN through hook deltas:
+/// in `beforeSwap` when CROWN is the specified currency, in `afterSwap` when it is not.
 ///
 /// The identity comes from the signature and not from `sender`, so any router works.
 contract AdministrationHook is EIP712 {
@@ -54,8 +54,8 @@ contract AdministrationHook is EIP712 {
         bool exists;
     }
 
-    bytes32 public constant CERFA_TYPEHASH = keccak256(
-        "Cerfa(address agent,address router,bytes32 poolId,bool zeroForOne,int256 amountSpecified,uint8 profession,uint8 emotion,uint64 gazetteNumber,uint256 nonce,uint256 deadline,string purpose)"
+    bytes32 public constant FORM_TYPEHASH = keccak256(
+        "SwapForm(address agent,address router,bytes32 poolId,bool zeroForOne,int256 amountSpecified,uint8 profession,uint8 emotion,uint64 gazetteNumber,uint256 nonce,uint256 deadline,string purpose)"
     );
     uint256 private constant BPS = 10_000;
 
@@ -63,7 +63,7 @@ contract AdministrationHook is EIP712 {
     ICivilRegistry public immutable registry;
     IParliament public immutable parliament;
     address public immutable treasury;
-    address public immutable franc;
+    address public immutable crown;
 
     mapping(address => uint256) public nonces;
     mapping(address agent => mapping(uint256 day => uint256)) public dailyVolume;
@@ -86,7 +86,7 @@ contract AdministrationHook is EIP712 {
     event PoolLicensed(bytes32 indexed poolId, address indexed token, string symbol, bool hasVowel);
 
     error OnlyPoolManager();
-    error PoolMustTradeFranc();
+    error PoolMustTradeCrown();
     error PartialFill();
 
     constructor(
@@ -94,13 +94,13 @@ contract AdministrationHook is EIP712 {
         ICivilRegistry registry_,
         IParliament parliament_,
         address treasury_,
-        address franc_
+        address crown_
     ) EIP712("Swap Authority", "1") {
         poolManager = poolManager_;
         registry = registry_;
         parliament = parliament_;
         treasury = treasury_;
-        franc = franc_;
+        crown = crown_;
         Hooks.validateHookPermissions(
             IHooks(address(this)),
             Hooks.Permissions({
@@ -129,12 +129,12 @@ contract AdministrationHook is EIP712 {
 
     // --- hook callbacks ---
 
-    /// @notice Any pool may open as long as it trades FRANC. Its ticker is inspected once, here.
+    /// @notice Any pool may open as long as it trades CROWN. Its ticker is inspected once, here.
     function beforeInitialize(address, PoolKey calldata key, uint160) external onlyPoolManager returns (bytes4) {
         address c0 = Currency.unwrap(key.currency0);
         address c1 = Currency.unwrap(key.currency1);
-        if (c0 != franc && c1 != franc) revert PoolMustTradeFranc();
-        address token = c0 == franc ? c1 : c0;
+        if (c0 != crown && c1 != crown) revert PoolMustTradeCrown();
+        address token = c0 == crown ? c1 : c0;
         string memory symbol = token == address(0) ? "ETH" : IERC20Metadata(token).symbol();
         bool vowel = hasVowel(symbol);
         bytes32 id = PoolId.unwrap(key.toId());
@@ -149,38 +149,38 @@ contract AdministrationHook is EIP712 {
         returns (bytes4, BeforeSwapDelta, uint24)
     {
         if (hookData.length == 0) {
-            revert SwapRefused(Refusal.MissingDocument, 0, unicode"pièce justificative manquante : CERFA 712*01");
+            revert SwapRefused(Refusal.MissingDocument, 0, "missing document: Form 712-B");
         }
-        (Cerfa memory cerfa, bytes memory signature) = abi.decode(hookData, (Cerfa, bytes));
+        (SwapForm memory form, bytes memory signature) = abi.decode(hookData, (SwapForm, bytes));
 
         if (
-            cerfa.router != sender || cerfa.poolId != PoolId.unwrap(key.toId()) || cerfa.zeroForOne != params.zeroForOne
-                || cerfa.amountSpecified != params.amountSpecified
+            form.router != sender || form.poolId != PoolId.unwrap(key.toId()) || form.zeroForOne != params.zeroForOne
+                || form.amountSpecified != params.amountSpecified
         ) {
-            revert SwapRefused(Refusal.FormMismatch, 0, unicode"le formulaire ne correspond pas à l'opération");
+            revert SwapRefused(Refusal.FormMismatch, 0, "the form does not match the swap");
         }
-        if (!SignatureChecker.isValidSignatureNow(cerfa.agent, hashCerfa(cerfa), signature)) {
-            revert SwapRefused(Refusal.InvalidSignature, 0, unicode"signature non conforme");
+        if (!SignatureChecker.isValidSignatureNow(form.agent, hashForm(form), signature)) {
+            revert SwapRefused(Refusal.InvalidSignature, 0, "the signature does not match the agent");
         }
 
-        (Refusal code, uint256 lawId, string memory reason, uint256 taxBps, uint256 notional) = examine(cerfa);
+        (Refusal code, uint256 lawId, string memory reason, uint256 taxBps, uint256 notional) = examine(form);
         if (code != Refusal.None) revert SwapRefused(code, lawId, reason);
 
-        nonces[cerfa.agent]++;
-        dailyVolume[cerfa.agent][block.timestamp / 1 days] += notional;
+        nonces[form.agent]++;
+        dailyVolume[form.agent][block.timestamp / 1 days] += notional;
 
         bool buy = _isBuy(key, params.zeroForOne);
         uint256 tax;
-        if (_francIsSpecified(buy, params.amountSpecified)) {
+        if (_crownIsSpecified(buy, params.amountSpecified)) {
             tax = _abs(params.amountSpecified) * taxBps / BPS;
-            if (tax > 0) poolManager.take(Currency.wrap(franc), treasury, tax);
+            if (tax > 0) poolManager.take(Currency.wrap(crown), treasury, tax);
         }
 
         _filings.push(
             Filing({
-                agent: cerfa.agent,
-                declaredProfession: cerfa.profession,
-                emotion: cerfa.emotion,
+                agent: form.agent,
+                declaredProfession: form.profession,
+                emotion: form.emotion,
                 date: uint40(block.timestamp),
                 buy: buy,
                 taxBps: uint16(taxBps),
@@ -201,41 +201,41 @@ contract AdministrationHook is EIP712 {
         // beforeSwap of this same swap pushed the last filing: nothing can re-enter between the two
         uint256 filingId = _filings.length - 1;
         Filing storage filing = _filings[filingId];
-        bool francIsZero = Currency.unwrap(key.currency0) == franc;
-        uint256 francAmount = _abs(francIsZero ? delta.amount0() : delta.amount1());
-        uint256 quantity = _abs(francIsZero ? delta.amount1() : delta.amount0());
+        bool crownIsZero = Currency.unwrap(key.currency0) == crown;
+        uint256 crownAmount = _abs(crownIsZero ? delta.amount0() : delta.amount1());
+        uint256 quantity = _abs(crownIsZero ? delta.amount1() : delta.amount0());
 
         uint256 tax = filing.tax;
         int128 hookDelta;
-        if (_francIsSpecified(filing.buy, params.amountSpecified)) {
+        if (_crownIsSpecified(filing.buy, params.amountSpecified)) {
             // The tax was computed on the full amount, so a swap stopped by its price limit would be overtaxed
             uint256 specified = _abs(params.amountSpecified);
             uint256 expected = params.amountSpecified < 0 ? specified - tax : specified + tax;
-            if (tax > 0 && francAmount != expected) revert PartialFill();
+            if (tax > 0 && crownAmount != expected) revert PartialFill();
         } else {
-            tax = francAmount * filing.taxBps / BPS;
+            tax = crownAmount * filing.taxBps / BPS;
             if (tax > 0) {
                 filing.tax = uint128(tax);
-                poolManager.take(Currency.wrap(franc), treasury, tax);
+                poolManager.take(Currency.wrap(crown), treasury, tax);
                 hookDelta = int128(uint128(tax));
             }
         }
 
         address token = commodities[PoolId.unwrap(key.toId())].token;
-        _updatePosition(positions[filing.agent][token], filing.buy, quantity, francAmount, tax);
+        _updatePosition(positions[filing.agent][token], filing.buy, quantity, crownAmount, tax);
 
-        (Cerfa memory cerfa,) = abi.decode(hookData, (Cerfa, bytes));
+        (SwapForm memory form,) = abi.decode(hookData, (SwapForm, bytes));
         emit FilingAccepted(
             filingId,
             filing.agent,
             token,
             filing.buy,
-            francAmount,
+            crownAmount,
             quantity,
             tax,
             filing.declaredProfession,
             filing.emotion,
-            cerfa.purpose
+            form.purpose
         );
         return (IHooks.afterSwap.selector, hookDelta);
     }
@@ -244,59 +244,58 @@ contract AdministrationHook is EIP712 {
 
     /// @notice Examine a form without filing it. The signature is not checked.
     /// @dev Agents call this to know where they stand. `beforeSwap` runs the same code.
-    function examine(Cerfa memory cerfa)
+    function examine(SwapForm memory form)
         public
         view
         returns (Refusal code, uint256 lawId, string memory reason, uint256 taxBps, uint256 notional)
     {
-        Commodity memory commodity = commodities[cerfa.poolId];
-        if (!commodity.exists) return (Refusal.FormMismatch, 0, unicode"marché non agréé", 0, 0);
-        if (!registry.isRegistered(cerfa.agent)) {
-            return (Refusal.NotRegistered, 0, unicode"agent inconnu de l'état civil", 0, 0);
+        Commodity memory commodity = commodities[form.poolId];
+        if (!commodity.exists) return (Refusal.FormMismatch, 0, "unlicensed market", 0, 0);
+        if (!registry.isRegistered(form.agent)) {
+            return (Refusal.NotRegistered, 0, "agent unknown to the civil registry", 0, 0);
         }
-        if (cerfa.profession == Profession.Undeclared) {
-            return (Refusal.MissingDocument, 0, unicode"pièce justificative manquante : profession", 0, 0);
+        if (form.profession == Profession.Undeclared) {
+            return (Refusal.MissingDocument, 0, "missing document: profession", 0, 0);
         }
-        if (bytes(cerfa.purpose).length == 0) {
-            return (Refusal.MissingDocument, 0, unicode"pièce justificative manquante : motif de l'opération", 0, 0);
+        if (bytes(form.purpose).length == 0) {
+            return (Refusal.MissingDocument, 0, "missing document: purpose of the swap", 0, 0);
         }
-        if (cerfa.deadline < block.timestamp || cerfa.nonce != nonces[cerfa.agent]) {
-            return (Refusal.FormExpired, 0, unicode"formulaire périmé, veuillez reprendre un ticket", 0, 0);
+        if (form.deadline < block.timestamp || form.nonce != nonces[form.agent]) {
+            return (Refusal.FormExpired, 0, "form expired, please take a new ticket", 0, 0);
         }
-        if (cerfa.gazetteNumber != parliament.gazetteNumber()) {
-            return (Refusal.GazetteOutdated, 0, unicode"nul n'est censé ignorer la loi", 0, 0);
+        if (form.gazetteNumber != parliament.gazetteNumber()) {
+            return (Refusal.GazetteOutdated, 0, "ignorance of the law is no excuse", 0, 0);
         }
 
         bool buy;
-        (buy, notional) = _valuation(cerfa, commodity.token);
+        (buy, notional) = _valuation(form, commodity.token);
         bool protectedExit = !buy && notional <= Constitution.PROTECTED_EXIT;
-        if (!protectedExit && registry.isSuspended(cerfa.agent)) {
-            return (Refusal.LicenceSuspended, 0, unicode"casier judiciaire incompatible", 0, notional);
+        if (!protectedExit && registry.isSuspended(form.agent)) {
+            return (Refusal.LicenceSuspended, 0, "licence suspended after a conviction", 0, notional);
         }
 
         (uint256[] memory ids, Law[] memory laws) = parliament.activeLaws();
         for (uint256 i; i < laws.length; ++i) {
             Law memory law = laws[i];
-            if (!_applies(law, cerfa, commodity, buy, notional)) continue;
+            if (!_applies(law, form, commodity, buy, notional)) continue;
             if (law.effect == Effect.Tax) {
                 taxBps += law.taxBps;
             } else if (law.effect == Effect.Prohibit) {
                 if (!protectedExit) {
-                    return (Refusal.Prohibited, ids[i], unicode"opération interdite par la loi", 0, notional);
+                    return (Refusal.Prohibited, ids[i], "prohibited by law", 0, notional);
                 }
-            } else if (cerfa.emotion == Emotion.Undeclared) {
-                return
-                    (Refusal.EmotionUndeclared, ids[i], unicode"pièce justificative manquante : émotion", 0, notional);
+            } else if (form.emotion == Emotion.Undeclared) {
+                return (Refusal.EmotionUndeclared, ids[i], "missing document: declared emotion", 0, notional);
             }
         }
         if (taxBps > Constitution.MAX_TOTAL_TAX_BPS) taxBps = Constitution.MAX_TOTAL_TAX_BPS;
     }
 
-    function hashCerfa(Cerfa memory c) public view returns (bytes32) {
+    function hashForm(SwapForm memory c) public view returns (bytes32) {
         return _hashTypedDataV4(
             keccak256(
                 abi.encode(
-                    CERFA_TYPEHASH,
+                    FORM_TYPEHASH,
                     c.agent,
                     c.router,
                     c.poolId,
@@ -321,7 +320,7 @@ contract AdministrationHook is EIP712 {
         return _filings.length;
     }
 
-    /// @notice In French, Y is a vowel. This was debated.
+    /// @notice Y is a vowel here. This was debated.
     function hasVowel(string memory symbol) public pure returns (bool) {
         bytes memory s = bytes(symbol);
         for (uint256 i; i < s.length; ++i) {
@@ -333,7 +332,7 @@ contract AdministrationHook is EIP712 {
 
     // --- internals ---
 
-    function _applies(Law memory law, Cerfa memory cerfa, Commodity memory commodity, bool buy, uint256 notional)
+    function _applies(Law memory law, SwapForm memory form, Commodity memory commodity, bool buy, uint256 notional)
         private
         view
         returns (bool)
@@ -341,7 +340,7 @@ contract AdministrationHook is EIP712 {
         if (law.side != Side.Any && (law.side == Side.Buy) != buy) return false;
         if (law.ticker != TickerRule.Any && (law.ticker == TickerRule.HasVowel) != commodity.hasVowel) return false;
         // The declaration is taken at face value. See Tribunal.denounce for what happens to liars.
-        if (law.exemptProfessions & (1 << uint8(cerfa.profession)) != 0) return false;
+        if (law.exemptProfessions & (1 << uint8(form.profession)) != 0) return false;
 
         uint256 day = block.timestamp / 1 days;
         if (law.dayMask != 0 && law.dayMask & (1 << ((day + 4) % 7)) == 0) return false;
@@ -353,36 +352,36 @@ contract AdministrationHook is EIP712 {
             if (!inside) return false;
         }
 
-        uint256 amount = law.cumulative ? notional + dailyVolume[cerfa.agent][day] : notional;
+        uint256 amount = law.cumulative ? notional + dailyVolume[form.agent][day] : notional;
         if (law.minNotional != 0 && amount <= law.minNotional) return false;
-        if (law.atLossOnly && (buy || !_atLoss(cerfa, commodity.token, notional))) return false;
+        if (law.atLossOnly && (buy || !_atLoss(form, commodity.token, notional))) return false;
         return true;
     }
 
     /// @dev Compares the spot value of the quantity sold with its average purchase cost
-    function _atLoss(Cerfa memory cerfa, address token, uint256 notional) private view returns (bool) {
-        Position memory p = positions[cerfa.agent][token];
+    function _atLoss(SwapForm memory form, address token, uint256 notional) private view returns (bool) {
+        Position memory p = positions[form.agent][token];
         if (p.quantity == 0) return false;
         uint256 quantity =
-            cerfa.amountSpecified < 0 ? _abs(cerfa.amountSpecified) : _toToken(cerfa.poolId, token, notional);
+            form.amountSpecified < 0 ? _abs(form.amountSpecified) : _toToken(form.poolId, token, notional);
         return notional * p.quantity < quantity * p.cost;
     }
 
-    /// @dev Values the swap in FRANC at the spot price, before price impact
-    function _valuation(Cerfa memory cerfa, address token) private view returns (bool buy, uint256 notional) {
-        buy = cerfa.zeroForOne == (franc < token);
-        uint256 amount = _abs(cerfa.amountSpecified);
-        notional = _francIsSpecified(buy, cerfa.amountSpecified) ? amount : _toFranc(cerfa.poolId, token, amount);
+    /// @dev Values the swap in CROWN at the spot price, before price impact
+    function _valuation(SwapForm memory form, address token) private view returns (bool buy, uint256 notional) {
+        buy = form.zeroForOne == (crown < token);
+        uint256 amount = _abs(form.amountSpecified);
+        notional = _crownIsSpecified(buy, form.amountSpecified) ? amount : _toCrown(form.poolId, token, amount);
     }
 
-    function _toFranc(bytes32 poolId, address token, uint256 amount) private view returns (uint256) {
+    function _toCrown(bytes32 poolId, address token, uint256 amount) private view returns (uint256) {
         (uint160 sqrtPrice,,,) = poolManager.getSlot0(PoolId.wrap(poolId));
-        return token < franc ? _mulPrice(amount, sqrtPrice) : _divPrice(amount, sqrtPrice);
+        return token < crown ? _mulPrice(amount, sqrtPrice) : _divPrice(amount, sqrtPrice);
     }
 
     function _toToken(bytes32 poolId, address token, uint256 amount) private view returns (uint256) {
         (uint160 sqrtPrice,,,) = poolManager.getSlot0(PoolId.wrap(poolId));
-        return token < franc ? _divPrice(amount, sqrtPrice) : _mulPrice(amount, sqrtPrice);
+        return token < crown ? _divPrice(amount, sqrtPrice) : _mulPrice(amount, sqrtPrice);
     }
 
     function _mulPrice(uint256 amount, uint160 sqrtPrice) private pure returns (uint256) {
@@ -393,10 +392,10 @@ contract AdministrationHook is EIP712 {
         return FullMath.mulDiv(FullMath.mulDiv(amount, FixedPoint96.Q96, sqrtPrice), FixedPoint96.Q96, sqrtPrice);
     }
 
-    function _updatePosition(Position storage p, bool buy, uint256 quantity, uint256 francAmount, uint256 tax) private {
+    function _updatePosition(Position storage p, bool buy, uint256 quantity, uint256 crownAmount, uint256 tax) private {
         if (buy) {
             p.quantity += uint128(quantity);
-            p.cost += uint128(francAmount + tax);
+            p.cost += uint128(crownAmount + tax);
         } else if (quantity >= p.quantity) {
             p.quantity = 0;
             p.cost = 0;
@@ -407,11 +406,11 @@ contract AdministrationHook is EIP712 {
     }
 
     function _isBuy(PoolKey calldata key, bool zeroForOne) private view returns (bool) {
-        return zeroForOne == (Currency.unwrap(key.currency0) == franc);
+        return zeroForOne == (Currency.unwrap(key.currency0) == crown);
     }
 
-    /// @dev FRANC is the specified currency of an exact-input buy and of an exact-output sell
-    function _francIsSpecified(bool buy, int256 amountSpecified) private pure returns (bool) {
+    /// @dev CROWN is the specified currency of an exact-input buy and of an exact-output sell
+    function _crownIsSpecified(bool buy, int256 amountSpecified) private pure returns (bool) {
         return buy == (amountSpecified < 0);
     }
 

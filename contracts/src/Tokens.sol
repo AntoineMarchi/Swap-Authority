@@ -4,13 +4,13 @@ pragma solidity ^0.8.26;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 /// @notice Testnet currency of the Republic. No value, no peg, no regrets.
-contract Franc is ERC20 {
+contract Crown is ERC20 {
     uint256 public constant ALLOWANCE = 1_000e18;
     mapping(address => bool) public claimed;
 
     error AlreadyClaimed();
 
-    constructor(address reserve, uint256 supply) ERC20("Franc Agentique", "FRANC") {
+    constructor(address reserve, uint256 supply) ERC20("Agentic Crown", "CROWN") {
         _mint(reserve, supply);
     }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Address } from "viem";
-import { PROFESSIONS, TOKENS, formatSiret, francAbi, type World } from "@swap-authority/shared";
+import { PROFESSIONS, TOKENS, crownAbi, type World } from "@swap-authority/shared";
 import { client, d } from "./chain.ts";
 import { num, shortAddress } from "./format.ts";
 
@@ -10,15 +10,15 @@ export function Citizens({ world, me }: { world: World; me?: Address }) {
   useEffect(() => {
     let current = true;
     const balance = (token: Address, a: Address) =>
-      client.readContract({ address: token, abi: francAbi, functionName: "balanceOf", args: [a] });
+      client.readContract({ address: token, abi: crownAbi, functionName: "balanceOf", args: [a] });
     void Promise.all(
       [...world.agents].map(async ([a, agent]) => {
-        const [franc, ...tokens] = await Promise.all([
-          balance(d!.franc, a),
+        const [crown, ...tokens] = await Promise.all([
+          balance(d!.crown, a),
           ...TOKENS.map((t) => balance(d!.tokens[t], a)),
         ]);
         const value = tokens.reduce((sum, x, i) => sum + Number(x) * world.markets[TOKENS[i]!].price, 0);
-        return [a, (Number(franc + agent.bond) + value) / 1e18] as const;
+        return [a, (Number(crown + agent.bond) + value) / 1e18] as const;
       }),
     )
       .then((x) => current && setFortunes(new Map(x)))
@@ -38,14 +38,14 @@ export function Citizens({ world, me }: { world: World; me?: Address }) {
   return (
     <div className="page">
       <h1>Citizens</h1>
-      <p className="lede">Fortune counts FRANC, tokens at the current price, and what is left of the bond.</p>
+      <p className="lede">Fortune counts CROWN, tokens at the current price, and what is left of the bond.</p>
       <div className="table">
         <table>
           <thead>
             <tr>
               <th>Agent</th>
               <th>Profession</th>
-              <th>SIRET (fictitious)</th>
+              <th>Citizen no.</th>
               <th>Criminal record</th>
               <th className="right">Fortune</th>
             </tr>
@@ -62,7 +62,7 @@ export function Citizens({ world, me }: { world: World; me?: Address }) {
                     <small>{shortAddress(a)}</small>
                   </td>
                   <td>{PROFESSIONS[agent.profession]}</td>
-                  <td className="typed">{formatSiret(agent.siret)}</td>
+                  <td className="typed">{String(agent.number).padStart(6, "0")}</td>
                   <td className={count ? "bad" : ""}>
                     {count ? `${count} conviction${count > 1 ? "s" : ""}` : "Clean"}
                     {suspended && <small>Suspended</small>}

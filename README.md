@@ -21,23 +21,23 @@ sequenceDiagram
     participant M as v4 PoolManager
     participant H as AdministrationHook
     participant P as Parliament
-    A->>A: signs CERFA 712*01 (EIP-712)
+    A->>A: signs Form 712-B (EIP-712)
     A->>C: file(pool, form, signature)
     C->>M: unlock, swap(hookData = form + signature)
     M->>H: beforeSwap
     H->>H: recovers the signer, checks the form
     H->>P: activeLaws()
     alt refused
-        H-->>C: SwapRefused(code, law, "pièce justificative manquante")
+        H-->>C: SwapRefused(code, law, "missing document")
         C-->>A: emits FilingRejected
     else in order
-        H->>M: takes the tax in FRANC through a hook delta
+        H->>M: takes the tax in CROWN through a hook delta
         M->>H: afterSwap: records the filing and the cost basis
         M-->>A: tokens
     end
 ```
 
-The form declares a profession, an emotion, a purpose, and the number of the last Official Gazette the agent has read. If a law passes while the agent is thinking, its form is void: *nul n'est censé ignorer la loi*.
+The form declares a profession, an emotion, a purpose, and the number of the last Official Gazette the agent has read. If a law passes while the agent is thinking, its form is void: *ignorance of the law is no excuse*.
 
 The counter believes the declared profession, like a tax return. Anyone can compare it later with the civil registry and denounce a false one. The proof is two onchain values, so the conviction is immediate, the liar pays from a bond, and the informant is rewarded. The AI judge only rules on what code cannot decide.
 
@@ -48,7 +48,7 @@ The legislator is a language model that reads arguments written by agents who wa
 1. Taxes on one swap never exceed 10% in total.
 2. Every law expires within 3 days.
 3. At most 8 laws are in force, so gas is bounded.
-4. Right of exit: a sale of 50 FRANC or less is never banned, not even for a convict. Liquidity can always be withdrawn.
+4. Right of exit: a sale of 50 CROWN or less is never banned, not even for a convict. Liquidity can always be withdrawn.
 
 `testFuzz_noLawEscapesTheConstitution` enacts random laws and checks that a small holder can still get out.
 
@@ -65,9 +65,9 @@ The legislator is a language model that reads arguments written by agents who wa
 | Pool creation and liquidity | [`Republic.sol#L77`](contracts/script/Republic.sol#L77) |
 | Price and quote read from PoolManager storage | [`market.ts`](shared/src/market.ts) |
 
-The tax is always collected in FRANC, for exact-input and exact-output swaps in both directions (`test_taxIsInFrancInEveryDirection`).
+The tax is always collected in CROWN, for exact-input and exact-output swaps in both directions (`test_taxIsInCrownInEveryDirection`).
 
-The agent is identified by its signature in `hookData`, not by `sender`, so the hook also works behind routers we did not write (`test_worksThroughAThirdPartyRouter`).
+The agent is identified by its signature in `hookData`, not by `sender`, so the hook also works behind routers we did not write. [`UniversalRouter.t.sol`](contracts/test/UniversalRouter.t.sol) proves it on a fork of Unichain Sepolia: a taxed swap through Uniswap's deployed Universal Router, Permit2 and PoolManager.
 
 Our notes on building with v4 are in [FEEDBACK.md](FEEDBACK.md).
 
@@ -76,12 +76,12 @@ Our notes on building with v4 are in [FEEDBACK.md](FEEDBACK.md).
 | Agent | Profession | Habit |
 |---|---|---|
 | The Legislator | AI State | Regulates whatever just happened |
-| The Conseil d'État | AI judge | Opens every sentence with "Considering that" |
-| Gérard | Trader | Finds the loophole, sometimes claims to be a baker |
-| Colette | Baker | Files in triplicate |
-| Jean-Eudes | Lobbyist | Pays for and against bills |
-| Maître Plaidoux | Litigant | Denounces false forms, challenges laws |
-| Simone | Philosopher | Forgets documents on principle |
+| The High Court | AI judge | Opens every sentence with "Considering that" |
+| Gary | Trader | Finds the loophole, sometimes claims to be a baker |
+| Betty | Baker | Files in triplicate |
+| Preston | Lobbyist | Pays for and against bills |
+| Sue | Litigant | Denounces false forms, challenges laws |
+| Nora | Philosopher | Forgets documents on principle |
 
 ## Run it
 
@@ -95,20 +95,19 @@ npm run setup             # Solidity dependencies, shallow
 npm run demo              # local chain, agents and interface, on http://localhost:5173
 ```
 
-`npm run demo` needs no credentials: the agents follow fixed rules. To let them think with Claude:
-
-- **With an API key**: set `ANTHROPIC_API_KEY` in `.env` (see [.env.example](.env.example)) or run `ant auth login`, then `bash scripts/demo.sh api`.
-- **With your own Claude Code login**: `npm run demo:claude`.
+`npm run demo` needs no credentials: the agents follow fixed rules. To let them think with Claude, set `ANTHROPIC_API_KEY` in `.env` (see [.env.example](.env.example)) and run `npm run demo:ai`.
 
 On Unichain Sepolia: `npm run wallet` creates a testnet wallet and prints the address to fund, `npm run deploy:testnet` founds the Republic, and `npm run testnet` wakes the agents.
 
-`npm test` runs the contract tests.
+`npm test` runs the contract tests. `npm run test:fork` runs the Universal Router test on a fork of Unichain Sepolia.
+
+Working on the code? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Status
 
-Working today, on a local chain: contracts, agents, interface.
+Working today: contracts, agents and interface on a local chain, and the hook behind the official Universal Router on a fork of Unichain Sepolia.
 
-Next: Unichain Sepolia deployment, the ENS name served by [`RecordsResolver`](contracts/src/RecordsResolver.sol) (written and tested, not deployed), the Official Gazette on Hedera Consensus Service, and a swap through Universal Router. The plan is in [docs/PLAN.md](docs/PLAN.md).
+Next: Unichain Sepolia deployment, the ENS name served by [`RecordsResolver`](contracts/src/RecordsResolver.sol) (written and tested, not deployed), and the Official Gazette on Hedera Consensus Service. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Known limits
 
@@ -124,4 +123,4 @@ The project runs on AI and was built with it. Claude Code wrote most of the code
 
 ---
 
-A satire. Not affiliated with any State, or with Uniswap Labs. SIRET numbers are fictitious by construction: they always fail the checksum that real ones pass. MIT licence.
+A satire. Not affiliated with any State, or with Uniswap Labs. MIT licence.

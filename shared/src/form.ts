@@ -1,8 +1,8 @@
 import { encodeAbiParameters, keccak256, type Address, type Hex } from "viem";
-import type { Cerfa, Deployment } from "./types.ts";
+import type { SwapForm, Deployment } from "./types.ts";
 
-export const CERFA_TYPES = {
-  Cerfa: [
+export const FORM_TYPES = {
+  SwapForm: [
     { name: "agent", type: "address" },
     { name: "router", type: "address" },
     { name: "poolId", type: "bytes32" },
@@ -18,20 +18,20 @@ export const CERFA_TYPES = {
 } as const;
 
 /** EIP-712 payload for `signTypedData`. This JSON *is* the form. */
-export function cerfaTypedData(d: Deployment, cerfa: Cerfa) {
+export function formTypedData(d: Deployment, form: SwapForm) {
   return {
     domain: { name: "Swap Authority", version: "1", chainId: d.chainId, verifyingContract: d.hook },
-    types: CERFA_TYPES,
-    primaryType: "Cerfa" as const,
-    message: cerfa,
+    types: FORM_TYPES,
+    primaryType: "SwapForm" as const,
+    message: form,
   };
 }
 
 export function poolKey(d: Deployment, token: Address) {
-  const francIsZero = BigInt(d.franc) < BigInt(token);
+  const crownIsZero = BigInt(d.crown) < BigInt(token);
   return {
-    currency0: francIsZero ? d.franc : token,
-    currency1: francIsZero ? token : d.franc,
+    currency0: crownIsZero ? d.crown : token,
+    currency1: crownIsZero ? token : d.crown,
     fee: 3000,
     tickSpacing: 60,
     hooks: d.hook,
@@ -49,5 +49,5 @@ export function poolId(d: Deployment, token: Address): Hex {
 }
 
 export function isZeroForOne(d: Deployment, token: Address, buy: boolean): boolean {
-  return buy === BigInt(d.franc) < BigInt(token);
+  return buy === BigInt(d.crown) < BigInt(token);
 }

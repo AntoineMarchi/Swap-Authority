@@ -32,7 +32,7 @@ contract Parliament is IParliament {
         string text;
     }
 
-    IERC20 public immutable franc;
+    IERC20 public immutable crown;
     ICivilRegistry public immutable registry;
     address public immutable treasury;
     address public immutable legislator;
@@ -40,7 +40,7 @@ contract Parliament is IParliament {
     address private immutable _deployer;
     address public tribunal;
 
-    /// @notice Issue number of the latest Official Gazette. Every CERFA must quote it.
+    /// @notice Issue number of the latest Official Gazette. Every form must quote it.
     uint64 public gazetteNumber;
 
     Bill[] private _bills;
@@ -63,13 +63,13 @@ contract Parliament is IParliament {
     error NotRegistered();
 
     constructor(
-        IERC20 franc_,
+        IERC20 crown_,
         ICivilRegistry registry_,
         address treasury_,
         address legislator_,
         uint256 lobbyingWindow_
     ) {
-        franc = franc_;
+        crown = crown_;
         registry = registry_;
         treasury = treasury_;
         legislator = legislator_;
@@ -106,7 +106,7 @@ contract Parliament is IParliament {
         if (bill.status != Status.Proposed) revert WrongStatus();
         if (support) bill.moneyFor += amount;
         else bill.moneyAgainst += amount;
-        franc.safeTransferFrom(msg.sender, treasury, amount);
+        crown.safeTransferFrom(msg.sender, treasury, amount);
         emit Lobbied(billId, msg.sender, support, amount, argument);
     }
 

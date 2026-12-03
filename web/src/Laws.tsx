@@ -1,5 +1,5 @@
 import { BILL_STATUS, describeLaw, type World } from "@swap-authority/shared";
-import { francs, timeLeft } from "./format.ts";
+import { crowns, timeLeft } from "./format.ts";
 
 export function Laws({ world }: { world: World }) {
   const open = world.bills.filter((b) => BILL_STATUS[b.bill.status] === "Proposed");
@@ -20,8 +20,8 @@ export function Laws({ world }: { world: World }) {
               <div className="bar" aria-hidden>
                 {total > 0n && <i style={{ width: `${share}%` }} />}
               </div>
-              <span>For {francs(bill.moneyFor)}</span>
-              <span>Against {francs(bill.moneyAgainst)}</span>
+              <span>For {crowns(bill.moneyFor)}</span>
+              <span>Against {crowns(bill.moneyAgainst)}</span>
             </div>
           </article>
         );

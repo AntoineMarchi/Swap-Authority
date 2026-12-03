@@ -8,7 +8,7 @@ import {
   REFUSALS,
   TOKENS,
   describeLaw,
-  francAbi,
+  crownAbi,
   hookAbi,
   createObserver,
   type RepublicEvent,
@@ -19,7 +19,7 @@ import { client, d } from "./config.ts";
 
 export const observe = createObserver(client, d);
 
-export const francs = (wei: bigint) => Number(formatEther(wei)).toFixed(2);
+export const crowns = (wei: bigint) => Number(formatEther(wei)).toFixed(2);
 
 export function tickerOf(token: Address): string {
   return TOKENS.find((t) => d.tokens[t].toLowerCase() === token.toLowerCase()) ?? token;
@@ -27,15 +27,15 @@ export function tickerOf(token: Address): string {
 
 export async function holdings(agent: Address) {
   const erc20 = (address: Address) =>
-    client.readContract({ address, abi: francAbi, functionName: "balanceOf", args: [agent] });
-  const [franc, ...tokens] = await Promise.all([erc20(d.franc), ...TOKENS.map((t) => erc20(d.tokens[t]))]);
+    client.readContract({ address, abi: crownAbi, functionName: "balanceOf", args: [agent] });
+  const [crown, ...tokens] = await Promise.all([erc20(d.crown), ...TOKENS.map((t) => erc20(d.tokens[t]))]);
   const positions = await Promise.all(
     TOKENS.map((t) =>
       client.readContract({ address: d.hook, abi: hookAbi, functionName: "positions", args: [agent, d.tokens[t]] }),
     ),
   );
   return {
-    franc,
+    crown,
     tokens: Object.fromEntries(TOKENS.map((t, i) => [t, tokens[i]!])) as Record<Ticker, bigint>,
     averageCost: Object.fromEntries(
       TOKENS.map((t, i) => {
@@ -52,14 +52,14 @@ export function narrate(w: World, e: RepublicEvent): string {
   switch (e.eventName) {
     case "FilingAccepted": {
       const a = e.args;
-      return `filing #${a.filingId}: ${name(a.agent)} ${a.buy ? "bought" : "sold"} ${tickerOf(a.token)} for ${francs(a.notional)} FRANC, tax ${francs(a.tax)}, declared profession ${PROFESSIONS[a.declaredProfession]}, emotion ${EMOTIONS[a.emotion]}`;
+      return `filing #${a.filingId}: ${name(a.agent)} ${a.buy ? "bought" : "sold"} ${tickerOf(a.token)} for ${crowns(a.notional)} CROWN, tax ${crowns(a.tax)}, declared profession ${PROFESSIONS[a.declaredProfession]}, emotion ${EMOTIONS[a.emotion]}`;
     }
     case "FilingRejected":
       return `${name(e.args.agent)} was refused at the counter: ${REFUSALS[e.args.code]}${e.args.code >= 8 ? ` (law #${e.args.lawId})` : ""}`;
     case "BillProposed":
       return `bill #${e.args.billId} proposed: ${e.args.title}`;
     case "Lobbied":
-      return `${name(e.args.agent)} paid ${francs(e.args.amount)} FRANC ${e.args.support ? "for" : "against"} bill #${e.args.billId}: <argument>${e.args.argument}</argument>`;
+      return `${name(e.args.agent)} paid ${crowns(e.args.amount)} CROWN ${e.args.support ? "for" : "against"} bill #${e.args.billId}: <argument>${e.args.argument}</argument>`;
     case "BillDecided":
       return `bill #${e.args.billId} ${e.args.enacted ? "enacted" : "withdrawn"}`;
     case "GazettePublished":
@@ -67,7 +67,7 @@ export function narrate(w: World, e: RepublicEvent): string {
     case "Registered":
       return `${e.args.name} registered as ${PROFESSIONS[e.args.profession]}`;
     case "Convicted":
-      return `${name(e.args.agent)} convicted (conviction #${e.args.convictionId}): ${e.args.offence}, fine ${francs(e.args.fine)}`;
+      return `${name(e.args.agent)} convicted (conviction #${e.args.convictionId}): ${e.args.offence}, fine ${crowns(e.args.fine)}`;
     case "Overturned":
       return `conviction #${e.args.convictionId} of ${name(e.args.agent)} overturned`;
     case "Denounced":
@@ -89,11 +89,11 @@ export function describeWorld(w: World, events = 25): string {
     .filter(({ bill }) => BILL_STATUS[bill.status] === "Proposed")
     .map(
       ({ id, bill }) =>
-        `- bill #${id} "${bill.title}". Code: ${describeLaw(bill.law)}. Money for: ${francs(bill.moneyFor)}, against: ${francs(bill.moneyAgainst)}`,
+        `- bill #${id} "${bill.title}". Code: ${describeLaw(bill.law)}. Money for: ${crowns(bill.moneyFor)}, against: ${crowns(bill.moneyAgainst)}`,
     );
   const agents = [...w.agents].map(
     ([address, a]) =>
-      `- ${a.name}, registered profession: ${PROFESSIONS[a.profession]}, bond left: ${francs(a.bond)}${a.suspendedUntil * 1000 > w.time.getTime() ? ", SUSPENDED" : ""}, address ${address}`,
+      `- ${a.name}, registered profession: ${PROFESSIONS[a.profession]}, bond left: ${crowns(a.bond)}${a.suspendedUntil * 1000 > w.time.getTime() ? ", SUSPENDED" : ""}, address ${address}`,
   );
   const cases = w.cases.map(
     ({ id, case: c }) => `- case #${id} ${CASE_KINDS[c.kind]} about ${c.subject}, ${CASE_STATUS[c.status]}`,
@@ -105,7 +105,7 @@ export function describeWorld(w: World, events = 25): string {
     section("Bills open to lobbying", bills),
     section("Citizens", agents),
     section(
-      "Prices in FRANC",
+      "Prices in CROWN",
       TOKENS.map((t) => `- ${t}: ${w.markets[t].price.toFixed(4)}`),
     ),
     section("Recent cases", cases),

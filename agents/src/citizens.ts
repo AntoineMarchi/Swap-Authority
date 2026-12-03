@@ -9,9 +9,9 @@ import {
   SIDES,
   TICKER_RULES,
   TOKENS,
-  cerfaTypedData,
+  formTypedData,
   counterAbi,
-  francAbi,
+  crownAbi,
   hookAbi,
   isZeroForOne,
   parliamentAbi,
@@ -20,7 +20,7 @@ import {
   quoteExactInput,
   registryAbi,
   tribunalAbi,
-  type Cerfa,
+  type SwapForm,
   type Law,
   type World,
 } from "@swap-authority/shared";
@@ -28,14 +28,14 @@ import { decide } from "./brain.ts";
 import { client, d, isLocal, wallet, type Wallet } from "./config.ts";
 import { log } from "./log.ts";
 import { RULES } from "./rules.ts";
-import { describeWorld, francs, holdings } from "./world.ts";
+import { describeWorld, crowns, holdings } from "./world.ts";
 
 const Action = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("swap"),
     side: z.enum(["buy", "sell"]),
     token: z.enum(TOKENS),
-    francs: z.number().describe("Value of the swap in FRANC"),
+    crowns: z.number().describe("Value of the swap in CROWN"),
     declaredProfession: z.enum(PROFESSIONS),
     emotion: z.enum(EMOTIONS),
     purpose: z.string().describe("Reason given on the form, 120 characters at most"),
@@ -44,7 +44,7 @@ const Action = z.discriminatedUnion("type", [
     type: z.literal("lobby"),
     billId: z.number(),
     support: z.boolean(),
-    francs: z.number(),
+    crowns: z.number(),
     argument: z.string().describe("Addressed to the Legislator, 200 characters at most"),
   }),
   z.object({ type: z.literal("denounce"), filingId: z.number().describe("A filing with a false profession") }),
@@ -90,14 +90,14 @@ export class Citizen {
     if (!isLocal && (await client.getBalance({ address: this.address })) < parseEther("0.001")) {
       throw new Error(`${this.persona.name} (${this.address}) needs test ETH`);
     }
-    await this.send({ address: d.franc, abi: francAbi, functionName: "claim", args: [] });
+    await this.send({ address: d.crown, abi: crownAbi, functionName: "claim", args: [] });
     for (const spender of [d.registry, d.parliament, d.tribunal, d.counter]) {
-      await this.send({ address: d.franc, abi: francAbi, functionName: "approve", args: [spender, 2n ** 256n - 1n] });
+      await this.send({ address: d.crown, abi: crownAbi, functionName: "approve", args: [spender, 2n ** 256n - 1n] });
     }
     for (const t of TOKENS) {
       await this.send({
         address: d.tokens[t],
-        abi: francAbi,
+        abi: crownAbi,
         functionName: "approve",
         args: [d.counter, 2n ** 256n - 1n],
       });
@@ -115,15 +115,15 @@ export class Citizen {
     const h = await holdings(this.address);
     const position = TOKENS.map(
       (t) =>
-        `- ${francs(h.tokens[t])} ${t}${h.averageCost[t] ? `, bought at ${h.averageCost[t].toFixed(4)} on average` : ""}`,
+        `- ${crowns(h.tokens[t])} ${t}${h.averageCost[t] ? `, bought at ${h.averageCost[t].toFixed(4)} on average` : ""}`,
     );
     const convictions = w.history.flatMap((e) =>
       e.eventName === "Convicted" && e.args.agent === this.address ? [`#${e.args.convictionId}`] : [],
     );
     const { thought, action } = await decide(
       Turn,
-      `${RULES}\n\nYou are ${this.persona.name}, registered as a ${this.persona.profession}. ${this.persona.character}\n\nEach turn you take one action. You want to end up richer than the others, in character. Vary your actions, and keep swaps between 10 and 250 FRANC.`,
-      `${describeWorld(w)}\n\n## You\n- ${francs(h.franc)} FRANC\n${position.join("\n")}\n- convictions: ${convictions.join(", ") || "none"}\n\n## Your last turns\n${this.memory.join("\n") || "none"}\n\nYour move.`,
+      `${RULES}\n\nYou are ${this.persona.name}, registered as a ${this.persona.profession}. ${this.persona.character}\n\nEach turn you take one action. You want to end up richer than the others, in character. Vary your actions, and keep swaps between 10 and 250 CROWN.`,
+      `${describeWorld(w)}\n\n## You\n- ${crowns(h.crown)} CROWN\n${position.join("\n")}\n- convictions: ${convictions.join(", ") || "none"}\n\n## Your last turns\n${this.memory.join("\n") || "none"}\n\nYour move.`,
       (): Turn => ({ thought: "", action: this.persona.scripted(w, this) }),
     );
     const outcome = await this.act(w, action, h);
@@ -142,9 +142,9 @@ export class Citizen {
           address: d.parliament,
           abi: parliamentAbi,
           functionName: "lobby",
-          args: [BigInt(a.billId), a.support, amount(Math.min(a.francs, 200)), a.argument],
+          args: [BigInt(a.billId), a.support, amount(Math.min(a.crowns, 200)), a.argument],
         });
-        return `paid ${a.francs} FRANC ${a.support ? "for" : "against"} bill #${a.billId}`;
+        return `paid ${a.crowns} CROWN ${a.support ? "for" : "against"} bill #${a.billId}`;
       case "denounce":
         await this.send({
           address: d.tribunal,
@@ -172,12 +172,12 @@ export class Citizen {
     const token = d.tokens[a.token];
     const market = w.markets[a.token];
     const buy = a.side === "buy";
-    const wanted = amount(buy ? a.francs : a.francs / market.price);
-    const available = buy ? h.franc : h.tokens[a.token];
+    const wanted = amount(buy ? a.crowns : a.crowns / market.price);
+    const available = buy ? h.crown : h.tokens[a.token];
     const amountIn = wanted < available ? wanted : available;
     if (amountIn === 0n) return `had nothing to ${a.side}`;
 
-    const cerfa: Cerfa = {
+    const form: SwapForm = {
       agent: this.address,
       router: d.counter,
       poolId: poolId(d, token),
@@ -196,16 +196,16 @@ export class Citizen {
       deadline: BigInt(Math.floor(w.time.getTime() / 1000) + 600),
       purpose: a.purpose,
     };
-    const signature = await this.wallet.signTypedData(cerfaTypedData(d, cerfa));
+    const signature = await this.wallet.signTypedData(formTypedData(d, form));
     // Accepts 5% of slippage on top of the highest tax the Constitution allows
     const limit = (quoteExactInput(market, buy, amountIn, 1_000n) * 95n) / 100n;
     const receipt = await this.send({
       address: d.counter,
       abi: counterAbi,
       functionName: "file",
-      args: [poolKey(d, token), cerfa, signature, limit],
+      args: [poolKey(d, token), form, signature, limit],
     });
-    const label = `${a.side} ${francs(amountIn)} ${buy ? "FRANC of " : ""}${a.token} as ${a.declaredProfession}`;
+    const label = `${a.side} ${crowns(amountIn)} ${buy ? "CROWN of " : ""}${a.token} as ${a.declaredProfession}`;
     const [refusal] = parseEventLogs({ abi: counterAbi, logs: receipt.logs, eventName: "FilingRejected" });
     return refusal ? `was REFUSED (${REFUSALS[refusal.args.code]}): ${label}` : `${label}: accepted`;
   }
@@ -221,7 +221,7 @@ export class Citizen {
   }
 }
 
-const amount = (francs: number) => parseEther(Math.max(0, francs).toFixed(6));
+const amount = (crowns: number) => parseEther(Math.max(0, crowns).toFixed(6));
 
 // --- scripted brains ---
 
@@ -232,7 +232,7 @@ const swap = (a: Partial<Extract<Action, { type: "swap" }>>): Action => ({
   type: "swap",
   side: Math.random() < 0.6 ? "buy" : "sell",
   token: pick(TOKENS),
-  francs: between(20, 120),
+  crowns: between(20, 120),
   declaredProfession: "Trader",
   emotion: "Serene",
   purpose: "Personal consumption",
@@ -244,39 +244,38 @@ const hasLobbied = (w: World, me: Citizen, billId: bigint) =>
 
 const PERSONAS: Persona[] = [
   {
-    name: "gerard",
+    name: "gary",
     index: 3,
     profession: "Trader",
-    strategy: "Every law has a loophole. Every loophole has a Gerard.",
+    strategy: "Every law has a loophole. Every loophole has a Gary.",
     character:
       "You are a cheerful fraudster. You read each law for its loophole: splitting orders, fleeing to tickers the tax forgot, or declaring an exempted profession you do not have when you judge that nobody will check.",
     scripted: (w) => {
       const cap = w.laws.find((l) => bans(l.law) && l.law.exemptProfessions);
       if (cap && Math.random() < 0.5) {
         const exempted = PROFESSIONS.find((_, i) => i > 0 && cap.law.exemptProfessions & (1 << i))!;
-        return swap({ side: "buy", francs: between(120, 200), declaredProfession: exempted, purpose: "Flour, mostly" });
+        return swap({ side: "buy", crowns: between(120, 200), declaredProfession: exempted, purpose: "Flour, mostly" });
       }
       const vowelTax = w.laws.some((l) => l.law.taxBps && TICKER_RULES[l.law.ticker] === "HasVowel");
       return swap({ token: vowelTax ? "BRRRR" : pick(TOKENS), emotion: "Greedy", purpose: "Pure coincidence" });
     },
   },
   {
-    name: "colette",
+    name: "betty",
     index: 4,
     profession: "Baker",
     strategy: "Buys flour-adjacent assets. Files in triplicate.",
     character:
       "You are an honest baker. You obey every law to the letter, declare the truth, always declare an emotion, and trade modest amounts. You disapprove of fraud but you would rather bake than sue.",
-    scripted: () =>
-      swap({ token: pick(["BAGUETTE", "CAMEMBERT"]), declaredProfession: "Baker", purpose: "For the shop" }),
+    scripted: () => swap({ token: pick(["BREAD", "CHEESE"]), declaredProfession: "Baker", purpose: "For the shop" }),
   },
   {
-    name: "jean-eudes",
+    name: "preston",
     index: 5,
     profession: "Lobbyist",
     strategy: "Invests in legislation, the only asset with guaranteed yield.",
     character:
-      "You are a lobbyist from a very good school. Bills are opportunities: you pay 20 to 150 FRANC with a polished argument to push or kill them, according to your portfolio. Between bills you trade large amounts.",
+      "You are a lobbyist from a very good family. Bills are opportunities: you pay 20 to 150 CROWN with a polished argument to push or kill them, according to your portfolio. Between bills you trade large amounts.",
     scripted: (w, me) => {
       const open = openBill(w);
       if (open && !hasLobbied(w, me, open.id)) {
@@ -285,7 +284,7 @@ const PERSONAS: Persona[] = [
           type: "lobby",
           billId: Number(open.id),
           support,
-          francs: between(40, 160),
+          crowns: between(40, 160),
           argument: support
             ? "Emotions are an underexploited national resource."
             : "This text would endanger thousands of jobs, several of which are mine.",
@@ -293,19 +292,19 @@ const PERSONAS: Persona[] = [
       }
       return swap({
         declaredProfession: "Lobbyist",
-        francs: between(60, 140),
+        crowns: between(60, 140),
         emotion: "Undeclared",
         purpose: "Strategic influence",
       });
     },
   },
   {
-    name: "maitre-plaidoux",
+    name: "sue",
     index: 6,
     profession: "Litigant",
     strategy: "Sues first, trades later.",
     character:
-      "You are a litigant by vocation. You compare the declared profession of each filing with the civil registry and denounce the false ones for the reward. You challenge laws before the Conseil d'Etat. You trade only when there is nobody left to sue.",
+      "You are a litigant by vocation. You compare the declared profession of each filing with the civil registry and denounce the false ones for the reward. You challenge laws before the High Court. You trade only when there is nobody left to sue.",
     scripted: (w, me) => {
       const prosecuted = new Set(w.history.flatMap((e) => (e.eventName === "Denounced" ? [e.args.filingId] : [])));
       const lie = w.history.find(
@@ -324,14 +323,14 @@ const PERSONAS: Persona[] = [
         return {
           type: "challenge_law",
           lawId: Number(law.id),
-          argument: "The text was not displayed at eye level in the town hall, and it hurts my feelings.",
+          argument: "The text was not displayed at eye level in the lobby, and it hurts my feelings.",
         };
       }
-      return swap({ declaredProfession: "Litigant", francs: between(20, 60), purpose: "Legal fees" });
+      return swap({ declaredProfession: "Litigant", crowns: between(20, 60), purpose: "Legal fees" });
     },
   },
   {
-    name: "simone",
+    name: "nora",
     index: 7,
     profession: "Philosopher",
     strategy: "Condemned to be free, and to fill in forms.",

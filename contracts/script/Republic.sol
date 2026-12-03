@@ -9,7 +9,7 @@ import {Currency} from "@uniswap/v4-core/src/types/Currency.sol";
 import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
 import {PoolModifyLiquidityTest} from "@uniswap/v4-core/src/test/PoolModifyLiquidityTest.sol";
 import {HookMiner} from "v4-periphery/test/shared/HookMiner.sol";
-import {Franc, Commodity} from "../src/Tokens.sol";
+import {Crown, Commodity} from "../src/Tokens.sol";
 import {Treasury} from "../src/Treasury.sol";
 import {CivilRegistry} from "../src/CivilRegistry.sol";
 import {Parliament} from "../src/Parliament.sol";
@@ -26,7 +26,7 @@ abstract contract Republic {
 
     IPoolManager internal manager;
     PoolModifyLiquidityTest internal liquidityRouter;
-    Franc internal franc;
+    Crown internal crown;
     Treasury internal treasury;
     CivilRegistry internal registry;
     Parliament internal parliament;
@@ -38,26 +38,26 @@ abstract contract Republic {
     function _found(address create2Deployer, address reserve, address legislator, address judge, uint256 window)
         internal
     {
-        franc = new Franc(reserve, 10_000_000e18);
-        treasury = new Treasury(franc);
-        registry = new CivilRegistry(franc, address(treasury));
-        parliament = new Parliament(franc, registry, address(treasury), legislator, window);
+        crown = new Crown(reserve, 10_000_000e18);
+        treasury = new Treasury(crown);
+        registry = new CivilRegistry(crown, address(treasury));
+        parliament = new Parliament(crown, registry, address(treasury), legislator, window);
 
-        bytes memory args = abi.encode(manager, registry, parliament, address(treasury), address(franc));
+        bytes memory args = abi.encode(manager, registry, parliament, address(treasury), address(crown));
         (address expected, bytes32 salt) =
             HookMiner.find(create2Deployer, HOOK_FLAGS, type(AdministrationHook).creationCode, args);
-        hook = new AdministrationHook{salt: salt}(manager, registry, parliament, address(treasury), address(franc));
+        hook = new AdministrationHook{salt: salt}(manager, registry, parliament, address(treasury), address(crown));
         require(address(hook) == expected, "hook address");
 
         counter = new Counter(manager);
-        tribunal = new Tribunal(franc, hook, registry, parliament, treasury, judge);
+        tribunal = new Tribunal(crown, hook, registry, parliament, treasury, judge);
         resolver = new RecordsResolver(registry);
         treasury.setTribunal(address(tribunal));
         registry.setTribunal(address(tribunal));
         parliament.setTribunal(address(tribunal));
     }
 
-    /// @param sqrtPrice Square root of the price in FRANC, as a Q64.96
+    /// @param sqrtPrice Square root of the price in CROWN, as a Q64.96
     function _openMarket(
         string memory name,
         string memory symbol,
@@ -66,17 +66,17 @@ abstract contract Republic {
         uint128 liquidity
     ) internal returns (Commodity token, PoolKey memory key) {
         token = new Commodity(name, symbol, reserve, 10_000_000e18);
-        bool francIsZero = address(franc) < address(token);
+        bool crownIsZero = address(crown) < address(token);
         key = PoolKey({
-            currency0: Currency.wrap(francIsZero ? address(franc) : address(token)),
-            currency1: Currency.wrap(francIsZero ? address(token) : address(franc)),
+            currency0: Currency.wrap(crownIsZero ? address(crown) : address(token)),
+            currency1: Currency.wrap(crownIsZero ? address(token) : address(crown)),
             fee: 3000,
             tickSpacing: 60,
             hooks: IHooks(address(hook))
         });
-        manager.initialize(key, francIsZero ? uint160(uint256(Q96) * Q96 / sqrtPrice) : sqrtPrice);
+        manager.initialize(key, crownIsZero ? uint160(uint256(Q96) * Q96 / sqrtPrice) : sqrtPrice);
         token.approve(address(liquidityRouter), type(uint256).max);
-        franc.approve(address(liquidityRouter), type(uint256).max);
+        crown.approve(address(liquidityRouter), type(uint256).max);
         liquidityRouter.modifyLiquidity(
             key,
             ModifyLiquidityParams({

@@ -3,23 +3,22 @@ import { BaseError, parseEther, parseEventLogs } from "viem";
 import {
   EMOTIONS,
   PROFESSIONS,
-  REFUSALS,
   TOKENS,
-  cerfaTypedData,
+  formTypedData,
   counterAbi,
-  francAbi,
+  crownAbi,
   hookAbi,
   isZeroForOne,
   poolId,
   poolKey,
   quoteExactInput,
   registryAbi,
-  type Cerfa,
+  type SwapForm,
   type Ticker,
   type World,
 } from "@swap-authority/shared";
 import { client, connect, d as deployment, type Wallet } from "./chain.ts";
-import { francs } from "./format.ts";
+import { crowns, refusal } from "./format.ts";
 import { Stamp } from "./Stamp.tsx";
 import { TokenIcon } from "./Token.tsx";
 
@@ -45,7 +44,7 @@ function parseAmount(text: string): bigint {
 
 export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
   const [buy, setBuy] = useState(true);
-  const [ticker, setTicker] = useState<Ticker>("BAGUETTE");
+  const [ticker, setTicker] = useState<Ticker>("BREAD");
   const [text, setText] = useState("");
   const [profession, setProfession] = useState(0);
   const [emotion, setEmotion] = useState(0);
@@ -53,7 +52,7 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
   const [readIssue, setReadIssue] = useState<bigint>();
   const [name, setName] = useState("");
   const [verdict, setVerdict] = useState<Verdict>();
-  const [balances, setBalances] = useState({ franc: 0n, token: 0n });
+  const [balances, setBalances] = useState({ crown: 0n, token: 0n });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ ok: boolean; text: string }>();
@@ -64,7 +63,7 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
   const amountIn = parseAmount(text);
   const hasReadGazette = readIssue === world.gazetteNumber;
 
-  const cerfa = useMemo<Omit<Cerfa, "nonce"> | undefined>(
+  const form = useMemo<Omit<SwapForm, "nonce"> | undefined>(
     () =>
       me && {
         agent: me,
@@ -84,11 +83,11 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
   // The same code as the hook examines the form while it is being filled in
   useEffect(() => {
     let current = true;
-    if (!me || !cerfa) return;
+    if (!me || !form) return;
     const erc20 = (address: typeof token) =>
-      client.readContract({ address, abi: francAbi, functionName: "balanceOf", args: [me] });
-    void Promise.all([erc20(d.franc), erc20(token)])
-      .then(([franc, t]) => current && setBalances({ franc, token: t }))
+      client.readContract({ address, abi: crownAbi, functionName: "balanceOf", args: [me] });
+    void Promise.all([erc20(d.crown), erc20(token)])
+      .then(([crown, t]) => current && setBalances({ crown, token: t }))
       .catch(() => {});
     if (!registered || amountIn === 0n) {
       setVerdict(undefined);
@@ -100,18 +99,18 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
         address: d.hook,
         abi: hookAbi,
         functionName: "examine",
-        args: [{ ...cerfa, nonce }],
+        args: [{ ...form, nonce }],
       });
       if (current) setVerdict({ code, lawId, reason, taxBps });
     })().catch(() => {});
     return () => {
       current = false;
     };
-  }, [me, cerfa, registered, amountIn, token]);
+  }, [me, form, registered, amountIn, token]);
 
   const taxBps = verdict?.taxBps ?? 0n;
   const output = amountIn > 0n ? quoteExactInput(world.markets[ticker], buy, amountIn, taxBps) : 0n;
-  const balance = buy ? balances.franc : balances.token;
+  const balance = buy ? balances.crown : balances.token;
   const tax = buy ? (amountIn * taxBps) / 10_000n : taxBps === 0n ? 0n : (output * taxBps) / (10_000n - taxBps);
 
   async function run(label: string, work: () => Promise<void>) {
@@ -136,24 +135,24 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
   async function ensureAllowance(erc20: typeof token, spender: typeof token, needed: bigint) {
     const allowance = await client.readContract({
       address: erc20,
-      abi: francAbi,
+      abi: crownAbi,
       functionName: "allowance",
       args: [me!, spender],
     });
     if (allowance < needed)
-      await send({ address: erc20, abi: francAbi, functionName: "approve", args: [spender, MAX] });
+      await send({ address: erc20, abi: crownAbi, functionName: "approve", args: [spender, MAX] });
   }
 
   const register = () =>
     run("Registering…", async () => {
       const claimed = await client.readContract({
-        address: d.franc,
-        abi: francAbi,
+        address: d.crown,
+        abi: crownAbi,
         functionName: "claimed",
         args: [me!],
       });
-      if (!claimed) await send({ address: d.franc, abi: francAbi, functionName: "claim", args: [] });
-      await ensureAllowance(d.franc, d.registry, parseEther("100"));
+      if (!claimed) await send({ address: d.crown, abi: crownAbi, functionName: "claim", args: [] });
+      await ensureAllowance(d.crown, d.registry, parseEther("100"));
       await send({
         address: d.registry,
         abi: registryAbi,
@@ -164,20 +163,19 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
 
   const file = () =>
     run("Filing…", async () => {
-      await ensureAllowance(buy ? d.franc : token, d.counter, amountIn);
+      await ensureAllowance(buy ? d.crown : token, d.counter, amountIn);
       const nonce = await client.readContract({ address: d.hook, abi: hookAbi, functionName: "nonces", args: [me!] });
-      const form: Cerfa = { ...cerfa!, nonce };
-      const signature = await wallet!.signTypedData({ account: wallet!.account, ...cerfaTypedData(d, form) });
+      const signed: SwapForm = { ...form!, nonce };
+      const signature = await wallet!.signTypedData({ account: wallet!.account, ...formTypedData(d, signed) });
       const receipt = await send({
         address: d.counter,
         abi: counterAbi,
         functionName: "file",
-        args: [poolKey(d, token), form, signature, (output * 98n) / 100n],
+        args: [poolKey(d, token), signed, signature, (output * 98n) / 100n],
       });
-      const [refusal] = parseEventLogs({ abi: counterAbi, logs: receipt.logs, eventName: "FilingRejected" });
-      if (refusal) {
-        const { code, lawId, reason } = refusal.args;
-        setResult({ ok: false, text: `${REFUSALS[code]}${code >= 8 ? ` (law no. ${lawId})` : ""}. “${reason}”` });
+      const [refused] = parseEventLogs({ abi: counterAbi, logs: receipt.logs, eventName: "FilingRejected" });
+      if (refused) {
+        setResult({ ok: false, text: refusal(refused.args) });
       } else {
         setResult({ ok: true, text: "Your request has been processed. Keep this form for 30 years." });
         setText("");
@@ -192,7 +190,7 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
       : amountIn === 0n
         ? { label: "Enter an amount", run: file, off: true }
         : amountIn > balance
-          ? { label: `Not enough ${buy ? "FRANC" : ticker}`, run: file, off: true }
+          ? { label: `Not enough ${buy ? "CROWN" : ticker}`, run: file, off: true }
           : { label: refused ? "File anyway" : "File the form", run: file, off: false };
 
   const tokenPicker = (
@@ -205,10 +203,10 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
       </select>
     </label>
   );
-  const francPill = (
+  const crownPill = (
     <span className="pill">
-      <TokenIcon ticker="FRANC" />
-      FRANC
+      <TokenIcon ticker="CROWN" />
+      CROWN
     </span>
   );
 
@@ -229,12 +227,12 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
               setResult(undefined);
             }}
           />
-          {buy ? francPill : tokenPicker}
+          {buy ? crownPill : tokenPicker}
         </div>
         <div className="hint">
           {wallet && (
             <button className="link" onClick={() => setText((Number(balance) / 1e18).toFixed(4))}>
-              Balance: {francs(balance)}
+              Balance: {crowns(balance)}
             </button>
           )}
         </div>
@@ -247,17 +245,17 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
       <div className="panel">
         <span className="panel-label">Buy</span>
         <div className="row">
-          <output className={output ? "amount" : "amount amount-empty"}>{output ? francs(output) : "0"}</output>
-          {buy ? tokenPicker : francPill}
+          <output className={output ? "amount" : "amount amount-empty"}>{output ? crowns(output) : "0"}</output>
+          {buy ? tokenPicker : crownPill}
         </div>
         <div className="hint">
-          1 {ticker} = {world.markets[ticker].price.toFixed(4)} FRANC
+          1 {ticker} = {world.markets[ticker].price.toFixed(4)} CROWN
         </div>
       </div>
 
-      <form className="cerfa" onSubmit={(e) => (e.preventDefault(), void action.run())}>
+      <form className="form" onSubmit={(e) => (e.preventDefault(), void action.run())}>
         <header>
-          <strong>CERFA 712*01</strong>
+          <strong>Form 712-B</strong>
           <span>Request for authorisation to swap</span>
         </header>
         {wallet && !registered && (
@@ -265,7 +263,7 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
             <input
               value={name}
               maxLength={24}
-              placeholder="jean-michel"
+              placeholder="your-name"
               onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
             />
           </Field>
@@ -310,9 +308,9 @@ export function SwapCard({ world, wallet, onWallet, refresh }: Props) {
         {verdict && (
           <p className={refused ? "verdict verdict-no" : "verdict"} role="status">
             {refused
-              ? `${REFUSALS[verdict.code]}${verdict.code >= 8 ? ` (law no. ${verdict.lawId})` : ""}. “${verdict.reason}”`
+              ? refusal(verdict)
               : tax > 0n
-                ? `In order. Tax of ${Number(taxBps) / 100}%: ${francs(tax)} FRANC`
+                ? `In order. Tax of ${Number(taxBps) / 100}%: ${crowns(tax)} CROWN`
                 : "In order. No tax, for now"}
           </p>
         )}

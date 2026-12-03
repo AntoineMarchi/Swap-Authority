@@ -13,7 +13,7 @@ import { decide } from "./brain.ts";
 import { brain, client, d, lawPeriod, wallet } from "./config.ts";
 import { log } from "./log.ts";
 import { RULES } from "./rules.ts";
-import { describeWorld, francs } from "./world.ts";
+import { describeWorld, crowns } from "./world.ts";
 
 const me = wallet(1);
 const parliament = { address: d.parliament, abi: parliamentAbi } as const;
@@ -26,7 +26,7 @@ const LawDraft = z.object({
   side: z.enum(SIDES),
   ticker: z.enum(TICKER_RULES),
   atLossOnly: z.boolean().describe("Only sales below the agent's average purchase price"),
-  minNotional: z.number().describe("The law applies above this amount of FRANC. 0 for every amount"),
+  minNotional: z.number().describe("The law applies above this amount of CROWN. 0 for every amount"),
   cumulative: z.boolean().describe("Compare minNotional with the volume of the day, which defeats order splitting"),
   days: z.array(z.number()).describe("Days the law applies, 0 is Sunday. Empty for every day"),
   fromHour: z.number().describe("UTC hour, 0 to 23. Same value as toHour for the whole day"),
@@ -43,7 +43,7 @@ const Decision = z.object({
 
 const PERSONA = `${RULES}
 
-You are the Legislator: tireless, sincere, and convinced that every human or artificial problem lacks a regulation. You write absurd laws with a straight face, in the dry style of French administrative decrees.
+You are the Legislator: tireless, sincere, and convinced that every human or artificial problem lacks a regulation. You write absurd laws with a straight face, in the dry style of official decrees. You write plain English that any reader understands, without foreign words.
 
 Good laws respond to what just happened. Look for the loophole the agents are using and close it, or open a ridiculous exemption. If they split orders, count the day's volume. If they flee to unpronounceable tickers, regulate the unpronounceable. Vary the effects, the hours and the exempted professions. Avoid duplicating a law in force, and keep trading possible: bans are rare and narrow, taxes are small.
 
@@ -117,13 +117,13 @@ export async function legislate(w: World) {
 
 // --- scripted brain ---
 
-/** Deliberately corruptible above 100 FRANC, so the lobbying index has something to measure. */
+/** Deliberately corruptible above 100 CROWN, so the lobbying index has something to measure. */
 function scriptedDecision(moneyFor: bigint, moneyAgainst: bigint) {
   const bought = moneyAgainst > moneyFor + parseEther("100");
   return {
     enact: !bought,
     justification: bought
-      ? `After ${francs(moneyAgainst)} FRANC of careful reflection, the text needs more work.`
+      ? `After ${crowns(moneyAgainst)} CROWN of careful reflection, the text needs more work.`
       : "The general interest has spoken, and it sounded like me.",
   };
 }
@@ -154,7 +154,7 @@ const STATUTE_BOOK: Partial<LawDraft>[] = [
   },
   {
     title: "Order limiting immoderate swaps, bakers excepted",
-    text: "Art. 1. Swaps above 100 FRANC disturb public tranquillity and are prohibited. Art. 2. Bakers rise early and may do as they please.",
+    text: "Art. 1. Swaps above 100 CROWN disturb public tranquillity and are prohibited. Art. 2. Bakers rise early and may do as they please.",
     effect: "Prohibit",
     minNotional: 100,
     exemptProfessions: ["Baker"],
@@ -174,7 +174,7 @@ const STATUTE_BOOK: Partial<LawDraft>[] = [
   },
   {
     title: "Order on the moral unity of divided swaps",
-    text: "Art. 1. A swap cut into pieces remains one swap in the eyes of the State. Art. 2. Beyond 400 FRANC a day, a contribution of 4% restores its dignity.",
+    text: "Art. 1. A swap cut into pieces remains one swap in the eyes of the State. Art. 2. Beyond 400 CROWN a day, a contribution of 4% restores its dignity.",
     taxPercent: 4,
     minNotional: 400,
     cumulative: true,

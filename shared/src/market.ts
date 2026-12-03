@@ -1,5 +1,5 @@
 import { encodeAbiParameters, keccak256, parseAbi, type Address, type Hex, type PublicClient } from "viem";
-import { poolId } from "./cerfa.ts";
+import { poolId } from "./form.ts";
 import type { Deployment } from "./types.ts";
 
 const extsload = parseAbi(["function extsload(bytes32 startSlot, uint256 nSlots) view returns (bytes32[])"]);
@@ -9,8 +9,8 @@ const Q96 = 2n ** 96n;
 export interface Market {
   sqrtPrice: bigint;
   liquidity: bigint;
-  francIsZero: boolean;
-  /** Price of one token in FRANC */
+  crownIsZero: boolean;
+  /** Price of one token in CROWN */
   price: number;
 }
 
@@ -27,14 +27,14 @@ export async function readMarket(client: PublicClient, d: Deployment, token: Add
   });
   const sqrtPrice = BigInt(words[0] as Hex) & ((1n << 160n) - 1n);
   const liquidity = BigInt(words[3] as Hex) & ((1n << 128n) - 1n);
-  const francIsZero = BigInt(d.franc) < BigInt(token);
+  const crownIsZero = BigInt(d.crown) < BigInt(token);
   const ratio = (Number(sqrtPrice) / Number(Q96)) ** 2;
-  return { sqrtPrice, liquidity, francIsZero, price: francIsZero ? 1 / ratio : ratio };
+  return { sqrtPrice, liquidity, crownIsZero, price: crownIsZero ? 1 / ratio : ratio };
 }
 
 /**
  * Output of an exact-input swap. Exact while the liquidity in range does not change, which holds for our
- * full-range pools. The FRANC tax is taken from the input of a buy and from the output of a sell.
+ * full-range pools. The CROWN tax is taken from the input of a buy and from the output of a sell.
  */
 export function quoteExactInput(m: Market, buy: boolean, amountIn: bigint, taxBps: bigint): bigint {
   const taxed = buy ? amountIn - (amountIn * taxBps) / 10_000n : amountIn;
@@ -43,7 +43,7 @@ export function quoteExactInput(m: Market, buy: boolean, amountIn: bigint, taxBp
   // Virtual reserves of the range
   const r0 = (m.liquidity * Q96) / m.sqrtPrice;
   const r1 = (m.liquidity * m.sqrtPrice) / Q96;
-  const [rIn, rOut] = buy === m.francIsZero ? [r0, r1] : [r1, r0];
+  const [rIn, rOut] = buy === m.crownIsZero ? [r0, r1] : [r1, r0];
   const out = (rOut * net) / (rIn + net);
   return buy ? out : out - (out * taxBps) / 10_000n;
 }

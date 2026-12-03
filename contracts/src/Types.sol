@@ -57,14 +57,14 @@ struct Law {
     bool cumulative;
     /// Bitmask of `1 << Profession`
     uint16 exemptProfessions;
-    /// The law applies strictly above this amount of FRANC
+    /// The law applies strictly above this amount of CROWN
     uint128 minNotional;
     uint40 expiresAt;
 }
 
 /// @notice The form every swap needs. The agent signs it as EIP-712 typed data.
-/// @dev Form number 712*01, naturally.
-struct Cerfa {
+/// @dev Form 712-B, naturally. Forms 712 and 712-A were lost.
+struct SwapForm {
     address agent;
     /// The contract that will call the PoolManager. Binds the form to one router.
     address router;

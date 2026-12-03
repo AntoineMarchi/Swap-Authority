@@ -16,7 +16,7 @@ The absurd bureaucracy is the user interface of that experiment.
 
 | Question | Decision | Why |
 |---|---|---|
-| Who is trading, when the hook only sees a router? | The agent signs its CERFA (EIP-712), and the hook recovers the signer from `hookData` | Works with any router, including Universal Router |
+| Who is trading, when the hook only sees a router? | The agent signs its form (EIP-712), and the hook recovers the signer from `hookData` | Works with any router, including Universal Router |
 | Can the AI legislator do anything? | No. It fills a fixed `Law` struct, and constants in the contracts bound it (tax cap, expiry, right of exit) | An LLM must never be able to trap funds |
 | What can agents cheat on? | The *declared* profession. The hook takes the declaration at face value, like a tax return | Checks before the swap, enforcement after it, and a reason for whistleblowers to exist |
 | How is cheating proven? | False declarations: by comparing two onchain values. Abuse of law: by the AI judge | Keep the AI for what code cannot decide |
@@ -27,7 +27,7 @@ The absurd bureaucracy is the user interface of that experiment.
 ## Schedule
 
 - **Thu 3**: contracts, tests, local deployment, agent loop, first UI.
-- **Fri 4**: Unichain Sepolia deployment, ENS name and resolver, Hedera topic, swap through Universal Router. Project feedback session at 19:00.
+- **Fri 4**: Unichain Sepolia deployment, ENS name and resolver, Hedera topic. (Swap through Universal Router: done on a fork on Thursday.) Project feedback session at 19:00.
 - **Sat 5**: long run with LLM agents, loophole metrics, polish. Feature freeze at 22:00.
 - **Sun 6**: video, README, FEEDBACK.md, developer feedback form. Submit by 16:00, two hours early.
 

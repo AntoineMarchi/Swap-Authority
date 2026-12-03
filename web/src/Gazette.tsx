@@ -1,5 +1,5 @@
 import { BILL_STATUS, describeLaw, type World } from "@swap-authority/shared";
-import { clock, francs } from "./format.ts";
+import { clock, crowns } from "./format.ts";
 
 export function Gazette({ world }: { world: World }) {
   const decisions = world.history.flatMap((e) => (e.eventName === "BillDecided" ? [e.args] : []));
@@ -22,8 +22,8 @@ export function Gazette({ world }: { world: World }) {
         <div>
           <dt>Public bribes on decided bills</dt>
           <dd>
-            {francs(bribes)}
-            <small> FRANC</small>
+            {crowns(bribes)}
+            <small> CROWN</small>
           </dd>
         </div>
       </dl>
