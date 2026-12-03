@@ -10,7 +10,7 @@ import {
   type World,
 } from "@swap-authority/shared";
 import { decide } from "./brain.ts";
-import { client, d, lawPeriod, wallet } from "./config.ts";
+import { brain, client, d, lawPeriod, wallet } from "./config.ts";
 import { log } from "./log.ts";
 import { RULES } from "./rules.ts";
 import { describeWorld, francs } from "./world.ts";
@@ -102,7 +102,9 @@ export async function legislate(w: World) {
   if (pending.length > 0 || Date.now() < nextProposal) return;
   nextProposal = Date.now() + lawPeriod;
   if (w.laws.length >= 8) return log("legislator", "has run out of shelf space for laws");
-  const draft = await decide(LawDraft, PERSONA, `${describeWorld(w)}\n\nDraft the next bill.`, () => scriptedLaw(w));
+  const fromTheBook = scriptedLaw(w);
+  if (brain === "scripted" && !fromTheBook) return;
+  const draft = await decide(LawDraft, PERSONA, `${describeWorld(w)}\n\nDraft the next bill.`, () => fromTheBook!);
   const { request } = await client.simulateContract({
     ...parliament,
     functionName: "propose",
@@ -181,11 +183,10 @@ const STATUTE_BOOK: Partial<LawDraft>[] = [
 ];
 let page = 0;
 
-function scriptedLaw(w: World): LawDraft {
+function scriptedLaw(w: World): LawDraft | undefined {
   const inForce = new Set(w.laws.map((l) => l.bill.title));
   for (let i = 0; i < STATUTE_BOOK.length; i++) {
     const draft = { ...base, ...STATUTE_BOOK[page++ % STATUTE_BOOK.length]! };
     if (!inForce.has(draft.title)) return draft;
   }
-  return { ...base, ...STATUTE_BOOK[0]! };
 }
