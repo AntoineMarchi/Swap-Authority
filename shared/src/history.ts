@@ -32,17 +32,30 @@ export async function readHistory(
   d: Deployment,
   fromBlock: bigint,
   toBlock: bigint,
-  chunk = 5_000n,
 ): Promise<RepublicEvent[]> {
   const events: RepublicEvent[] = [];
-  for (let from = fromBlock; from <= toBlock; from += chunk) {
-    const to = from + chunk - 1n < toBlock ? from + chunk - 1n : toBlock;
-    const logs = await client.getLogs({
-      address: [d.hook, d.counter, d.parliament, d.registry, d.tribunal],
-      fromBlock: from,
-      toBlock: to,
-    });
+  let from = fromBlock;
+  while (from <= toBlock) {
+    const to = from + span - 1n < toBlock ? from + span - 1n : toBlock;
+    let logs;
+    try {
+      logs = await client.getLogs({
+        address: [d.hook, d.counter, d.parliament, d.registry, d.tribunal],
+        fromBlock: from,
+        toBlock: to,
+      });
+    } catch (error) {
+      // RPCs cap the block range of eth_getLogs, from 1,000 blocks (Unichain's public RPC) to 50,000. Find the cap by halving.
+      if (span <= MIN_SPAN) throw error;
+      span /= 2n;
+      continue;
+    }
     events.push(...parse(logs));
+    from = to + 1n;
   }
   return events;
 }
+
+const MIN_SPAN = 100n;
+/** The largest block range the RPC accepted, kept between calls */
+let span = 50_000n;

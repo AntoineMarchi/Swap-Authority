@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Unichain's public RPC rate-limits and caps eth_getLogs at 1,000 blocks
+          VITE_RPC_URL: https://unichain-sepolia-rpc.publicnode.com
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist
