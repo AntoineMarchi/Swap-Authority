@@ -21,3 +21,6 @@ contracts/broadcast/
 
 # addresses of a throwaway local chain
 deployments/31337.json
+
+# published by the Pages workflow
+web/public/history-*.json

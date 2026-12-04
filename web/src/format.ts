@@ -9,8 +9,12 @@ export const shortAddress = (a: Address) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 export const nameOf = (w: World, a: Address) => w.agents.get(a)?.name ?? shortAddress(a);
 export const tickerOf = (token: Address): Ticker | "token" =>
   TOKENS.find((t) => d!.tokens[t].toLowerCase() === token.toLowerCase()) ?? "token";
-export const clock = (seconds: number | bigint) =>
-  new Date(Number(seconds) * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+export function clock(seconds: number | bigint): string {
+  const date = new Date(Number(seconds) * 1000);
+  const time = date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const today = date.toDateString() === new Date().toDateString();
+  return today ? time : `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
+}
 
 export function timeLeft(until: number, now: Date): string {
   const minutes = Math.ceil((until * 1000 - now.getTime()) / 60_000);

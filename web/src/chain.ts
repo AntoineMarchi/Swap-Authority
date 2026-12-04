@@ -2,6 +2,7 @@ import {
   createPublicClient,
   createWalletClient,
   custom,
+  fallback,
   http,
   type Account,
   type PublicClient,
@@ -20,7 +21,11 @@ export const chain = [foundry, unichainSepolia].find((c) => c.id === chainId) ??
 export const d = deployments.get(chain.id);
 export const isLocal = chain.id === foundry.id;
 
-const transport = http(isLocal ? undefined : import.meta.env.VITE_RPC_URL, { batch: true });
+// The first one is fast but forgets old blocks. The second one remembers but limits the rate.
+const PUBLIC_RPCS = ["https://unichain-sepolia-rpc.publicnode.com", "https://sepolia.unichain.org"];
+const transport = isLocal
+  ? http(undefined, { batch: true })
+  : fallback(PUBLIC_RPCS.map((url) => http(url, { batch: true })));
 export const client = createPublicClient({ chain, transport, pollingInterval: isLocal ? 500 : 1_000 }) as PublicClient;
 
 export type Wallet = WalletClient & { account: Account };
@@ -39,6 +44,12 @@ export async function connect(): Promise<Wallet> {
   if (!ethereum) throw new Error("No browser wallet found. Install one to file a form.");
   const wallet = createWalletClient({ chain, transport: custom(ethereum) });
   const [address] = await wallet.requestAddresses();
-  if ((await wallet.getChainId()) !== chain.id) await wallet.switchChain({ id: chain.id });
+  if ((await wallet.getChainId()) !== chain.id) {
+    // Wallets that have never seen the chain refuse to switch to it
+    await wallet.switchChain({ id: chain.id }).catch(async () => {
+      await wallet.addChain({ chain });
+      await wallet.switchChain({ id: chain.id });
+    });
+  }
   return createWalletClient({ chain, transport: custom(ethereum), account: address! });
 }

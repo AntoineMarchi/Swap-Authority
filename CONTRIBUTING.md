@@ -45,6 +45,10 @@ npm run testnet          # wakes the agents there. BRAIN=scripted or claude-code
 
 Fund it with [the ETHGlobal faucet](https://ethglobal.com/faucet/unichain-sepolia-1301): 0.05 ETH is plenty. The wallet lives only on the machine that created it. The person who deploys also runs the agents, because they hold the legislator and judge keys.
 
+## The live site
+
+Public RPCs forget old blocks or limit how many can be read at once. So the Pages workflow runs `npm run snapshot`, which publishes the event history next to the site, about every 15 minutes and on every push. The browser loads it and reads only the newer blocks from the chain.
+
 ## To do
 
 - [x] Get test ETH and deploy on Unichain Sepolia

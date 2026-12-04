@@ -1,6 +1,6 @@
 import type { Address, PublicClient } from "viem";
 import { parliamentAbi, registryAbi, tribunalAbi } from "./abi.ts";
-import { readHistory, type RepublicEvent } from "./history.ts";
+import { parseHistory, readLogs, type RawHistory, type RepublicEvent } from "./history.ts";
 import { readMarket, type Market } from "./market.ts";
 import { TOKENS, type Agent, type Bill, type Case, type Deployment, type Law, type Ticker } from "./types.ts";
 
@@ -15,8 +15,14 @@ export interface World {
   history: RepublicEvent[];
 }
 
-/** Returns a function that reads the state of the Republic. `depth` bounds the number of bills and cases. */
-export function createObserver(client: PublicClient, d: Deployment, depth = 10): () => Promise<World> {
+/** Returns a function that reads the state of the Republic. `depth` bounds the number of bills and cases.
+ * `snapshot` gives the history up to some block, so that only the rest is read from the chain. */
+export function createObserver(
+  client: PublicClient,
+  d: Deployment,
+  depth = 10,
+  snapshot?: () => Promise<RawHistory>,
+): () => Promise<World> {
   const history: RepublicEvent[] = [];
   let nextBlock = BigInt(d.fromBlock);
   let reading: Promise<void> = Promise.resolve();
@@ -26,10 +32,17 @@ export function createObserver(client: PublicClient, d: Deployment, depth = 10):
     reading = reading
       .catch(() => {})
       .then(async () => {
-        const head = await client.getBlockNumber({ cacheTime: 0 });
-        if (head < nextBlock) return;
-        history.push(...(await readHistory(client, d, nextBlock, head)));
-        nextBlock = head + 1n;
+        if (nextBlock === BigInt(d.fromBlock) && snapshot) {
+          const past = await snapshot().catch(() => undefined);
+          if (past) {
+            history.push(...parseHistory(past.logs));
+            nextBlock = BigInt(past.toBlock) + 1n;
+          }
+        }
+        for await (const step of readLogs(client, d, nextBlock)) {
+          history.push(...parseHistory(step.logs));
+          nextBlock = BigInt(step.toBlock) + 1n;
+        }
       });
     return reading;
   }

@@ -1,4 +1,4 @@
-import { parseEventLogs, type PublicClient } from "viem";
+import { formatLog, numberToHex, parseEventLogs, type PublicClient, type RpcLog } from "viem";
 import { counterAbi, hookAbi, parliamentAbi, registryAbi, tribunalAbi } from "./abi.ts";
 import type { Deployment } from "./types.ts";
 
@@ -26,36 +26,41 @@ const parse = (logs: Parameters<typeof parseEventLogs>[0]["logs"]) =>
 
 export type RepublicEvent = ReturnType<typeof parse>[number];
 
-/** Everything that happened in the Republic between two blocks, oldest first. */
-export async function readHistory(
-  client: PublicClient,
-  d: Deployment,
-  fromBlock: bigint,
-  toBlock: bigint,
-): Promise<RepublicEvent[]> {
-  const events: RepublicEvent[] = [];
-  let from = fromBlock;
-  while (from <= toBlock) {
-    const to = from + span - 1n < toBlock ? from + span - 1n : toBlock;
-    let logs;
-    try {
-      logs = await client.getLogs({
-        address: [d.hook, d.counter, d.parliament, d.registry, d.tribunal],
-        fromBlock: from,
-        toBlock: to,
-      });
-    } catch (error) {
-      // RPCs cap the block range of eth_getLogs, from 1,000 blocks (Unichain's public RPC) to 50,000. Find the cap by halving.
-      if (span <= MIN_SPAN) throw error;
-      span /= 2n;
-      continue;
-    }
-    events.push(...parse(logs));
-    from = to + 1n;
-  }
-  return events;
+/** The largest block range every public RPC accepts in eth_getLogs */
+const RANGE = 1_000n;
+const PARALLEL = 5;
+
+export interface RawHistory {
+  /** Last block read */
+  toBlock: number;
+  logs: RpcLog[];
 }
 
-const MIN_SPAN = 100n;
-/** The largest block range the RPC accepted, kept between calls */
-let span = 50_000n;
+/**
+ * Reads the logs of the Republic from `fromBlock` to the head, a few ranges at a time, oldest first.
+ * Each step is complete, so a caller that keeps what it received can resume after a failure.
+ */
+export async function* readLogs(client: PublicClient, d: Deployment, fromBlock: bigint): AsyncGenerator<RawHistory> {
+  const head = await client.getBlockNumber({ cacheTime: 0 });
+  for (let from = fromBlock; from <= head; from += RANGE * BigInt(PARALLEL)) {
+    const starts = Array.from({ length: PARALLEL }, (_, i) => from + RANGE * BigInt(i)).filter((x) => x <= head);
+    const end = (x: bigint) => (x + RANGE - 1n < head ? x + RANGE - 1n : head);
+    const logs = await Promise.all(
+      starts.map((x) =>
+        client.request({
+          method: "eth_getLogs",
+          params: [
+            {
+              address: [d.hook, d.counter, d.parliament, d.registry, d.tribunal],
+              fromBlock: numberToHex(x),
+              toBlock: numberToHex(end(x)),
+            },
+          ],
+        }),
+      ),
+    );
+    yield { toBlock: Number(end(starts.at(-1)!)), logs: logs.flat() };
+  }
+}
+
+export const parseHistory = (logs: RpcLog[]): RepublicEvent[] => parse(logs.map((l) => formatLog(l)) as never);

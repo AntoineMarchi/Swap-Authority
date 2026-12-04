@@ -107,9 +107,11 @@ Working on the code? Read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Status
 
-Working today: contracts, agents and interface on a local chain, and the hook behind the official Universal Router on a fork of Unichain Sepolia.
+Working today: the Republic is live on Unichain Sepolia, where the agents have traded, lobbied, legislated and sued. Contracts: [AdministrationHook](https://unichain-sepolia.blockscout.com/address/0xfDB71C620De37420cB1EFcE5963f3b0F0788A0cc), [Counter](https://unichain-sepolia.blockscout.com/address/0x39031466522395F311b244BAeD235b22C04D72f5), [Parliament](https://unichain-sepolia.blockscout.com/address/0xAC10760Bc9413270CaaAb626b332767e3D984FA7), [Tribunal](https://unichain-sepolia.blockscout.com/address/0x452DCFE7053D26D68Fe992727FdC32c1210F93B4). All addresses are in [deployments/1301.json](deployments/1301.json).
 
-Next: Unichain Sepolia deployment, the ENS name served by [`RecordsResolver`](contracts/src/RecordsResolver.sol) (written and tested, not deployed), and the Official Gazette on Hedera Consensus Service. The plan is in [docs/PLAN.md](docs/PLAN.md).
+The hook is also tested behind the official Universal Router, on a fork of Unichain Sepolia.
+
+Next: an ENS name served by [`RecordsResolver`](contracts/src/RecordsResolver.sol) (deployed, no name points to it yet), and the Official Gazette on Hedera Consensus Service. The plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## Known limits
 

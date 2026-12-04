@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: "7,22,37,52 * * * *" # refreshes the history snapshot
 
 permissions:
   contents: read
@@ -24,11 +26,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run snapshot
+        env:
+          PUBLISHED: https://${{ github.repository_owner }}.github.io/Swap-Authority
       - run: npm run build
         env:
-          BASE_PATH: /${{ github.event.repository.name }}/
-          # Unichain's public RPC rate-limits and caps eth_getLogs at 1,000 blocks
-          VITE_RPC_URL: https://unichain-sepolia-rpc.publicnode.com
+          BASE_PATH: /Swap-Authority/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/dist

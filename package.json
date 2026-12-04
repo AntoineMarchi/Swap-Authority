@@ -20,6 +20,7 @@
     "agents": "npm start -w agents",
     "agents:scripted": "BRAIN=scripted npm start -w agents",
     "web": "npm run dev -w web",
+    "snapshot": "CHAIN_ID=1301 tsx scripts/snapshot.ts",
     "build": "npm run build -w web",
     "typecheck": "tsc -p shared && tsc -p agents && tsc -p web",
     "test": "cd contracts && forge test",

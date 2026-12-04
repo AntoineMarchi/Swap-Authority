@@ -1,8 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { createObserver, type World } from "@swap-authority/shared";
+import { createObserver, type RawHistory, type World } from "@swap-authority/shared";
 import { client, d, isLocal } from "./chain.ts";
 
-const observe = d && createObserver(client, d, 50);
+/** Published next to the site by the Pages workflow. Without it, the whole history is read from the chain. */
+async function snapshot(): Promise<RawHistory> {
+  const response = await fetch(`${import.meta.env.BASE_URL}history-${d!.chainId}-${d!.hook}.json`, {
+    cache: "no-cache",
+  });
+  if (!response.ok) throw new Error(`no snapshot (${response.status})`);
+  return response.json();
+}
+
+const observe = d && createObserver(client, d, 50, isLocal ? undefined : snapshot);
 
 /** The state of the Republic, refreshed for as long as the page is visible. */
 export function useRepublic() {
