@@ -20,6 +20,22 @@ import {Counter} from "../src/Counter.sol";
 import {AdministrationHook} from "../src/AdministrationHook.sol";
 import "../src/Types.sol";
 
+/// A Law whose enums are plain numbers, for fuzzing
+struct RawLaw {
+    uint8 effect;
+    uint16 taxBps;
+    uint8 dayMask;
+    uint8 fromHour;
+    uint8 toHour;
+    uint8 side;
+    uint8 ticker;
+    bool atLossOnly;
+    bool cumulative;
+    uint16 exemptProfessions;
+    uint128 minNotional;
+    uint40 expiresAt;
+}
+
 contract RepublicTest is Test, Republic {
     address legislator = makeAddr("legislator");
     address judge = makeAddr("judge");
@@ -231,8 +247,23 @@ contract RepublicTest is Test, Republic {
 
     // --- constitution ---
 
-    function testFuzz_noLawEscapesTheConstitution(Law memory law, uint96 amount) public {
+    /// @dev Takes a Law without enums: the fuzzer may draw values outside an enum, which would revert while decoding.
+    function testFuzz_noLawEscapesTheConstitution(RawLaw memory raw, uint96 amount) public {
         amount = uint96(bound(amount, 1e15, Constitution.PROTECTED_EXIT * 99 / 100));
+        Law memory law = Law({
+            effect: Effect(bound(raw.effect, 0, 2)),
+            taxBps: raw.taxBps,
+            dayMask: raw.dayMask,
+            fromHour: raw.fromHour,
+            toHour: raw.toHour,
+            side: Side(bound(raw.side, 0, 2)),
+            ticker: TickerRule(bound(raw.ticker, 0, 2)),
+            atLossOnly: raw.atLossOnly,
+            cumulative: raw.cumulative,
+            exemptProfessions: raw.exemptProfessions,
+            minNotional: raw.minNotional,
+            expiresAt: raw.expiresAt
+        });
         // Any law the legislator can really enact
         law.taxBps = law.effect == Effect.Tax ? uint16(bound(law.taxBps, 1, 1000)) : 0;
         law.dayMask = uint8(bound(law.dayMask, 0, 127));
