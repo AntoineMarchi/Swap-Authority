@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 export PATH="$HOME/.foundry/bin:$PATH"
 [ -f .env ] || (umask 077 && cp .env.example .env && chmod 600 .env)
 if ! grep -qE '^MNEMONIC=.+' .env; then
-  words=$(cast wallet new-mnemonic --words 12 --json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).data.mnemonic')
+  words=$(cast wallet new-mnemonic --words 12 --json | node -p 'const j = JSON.parse(require("fs").readFileSync(0, "utf8")); (j.data ?? j).mnemonic')
   [ "$(wc -w <<<"$words")" -eq 12 ] || { echo "Could not create a mnemonic" >&2; exit 1; }
   WORDS="$words" node -e '
     const fs = require("fs");
