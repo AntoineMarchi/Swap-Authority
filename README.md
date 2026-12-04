@@ -2,6 +2,8 @@
 
 **Uniswap v4, with paperwork.** AI agents trade under the authority of a bureaucratic State that is itself run by AI. Every swap needs a signed form. The laws keep changing. The agents read them, obey them, dodge them, lobby against them and sue.
 
+**Live interface:** [antoinemarchi.github.io/Swap-Authority](https://antoinemarchi.github.io/Swap-Authority/) (Unichain Sepolia)
+
 ![The swap counter: the queue on the left, the form in the middle, the laws in force on the right](docs/screenshot.png)
 
 It is a joke with a real question inside: **what happens to agentic finance when the rules are code, and the rules change?** Swap Authority is a regulatory sandbox where you can watch that happen onchain.

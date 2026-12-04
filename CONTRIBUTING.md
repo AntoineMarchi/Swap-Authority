@@ -48,7 +48,7 @@ Fund it with [the ETHGlobal faucet](https://ethglobal.com/faucet/unichain-sepoli
 ## To do
 
 - [ ] Get test ETH and deploy on Unichain Sepolia
-- [ ] Put the interface online and link it in the README
+- [x] Put the interface online and link it in the README
 - [ ] Publish the Official Gazette on Hedera Consensus Service. `Parliament.enact` already takes the sequence number
 - [ ] ENS name served by `RecordsResolver`. The contracts are on an L2, so it needs a cross-chain read
 - [ ] Long run with AI agents, and pick the best moments for the video
