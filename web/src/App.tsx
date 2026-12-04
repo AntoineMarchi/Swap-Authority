@@ -31,7 +31,7 @@ export function App() {
     <>
       <nav>
         <a className="brand" href="#swap">
-          <img src="/seal.svg" alt="" width="28" height="28" />
+          <img src={`${import.meta.env.BASE_URL}seal.svg`} alt="" width="28" height="28" />
           <span>Swap Authority</span>
         </a>
         <div className="tabs">
